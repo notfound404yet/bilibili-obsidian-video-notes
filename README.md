@@ -2,7 +2,7 @@
 
 把 B 站分 P 课程制作成可在 Obsidian / iPad 使用的完整学习笔记库：逐课笔记、原生 1080p 视频、真实画面截图、时间戳跳转、截图手写批注、知识点关系图谱和 Canvas 知识地图。
 
-当前版本：Skill **1.0.0** ｜ Study Notes Enhanced **0.4.2** ｜ bilibili-video **0.1.1**
+当前版本：Skill **1.0.1** ｜ Study Notes Enhanced **0.4.2** ｜ bilibili-video **0.1.1**
 
 ## 差异化
 
@@ -130,6 +130,13 @@ python scripts/verify_learning_vault.py \
 - 原生关系图谱使用 Obsidian 内部 renderer，未来 Obsidian 更新可能需要适配。
 - iPad 上的 Apple Pencil、Live Preview、视频播放和 Canvas 行为需要真机验证。编辑区不挂载手写组件，以避免重复工具栏和滚动跳动。
 - 本仓库不包含任何课程视频、课件截图、Cookie、账号信息或用户生成的完整课程库。
+
+## 许可证与上游归属
+
+- 本插件原创 Skill、安装脚本和 Study Notes Enhanced 使用 **MIT**。
+- `vendor/bilibili-video` 及上游 Sense Now 视频理解组件使用 **Apache-2.0**。
+- 组合发布采用 **MIT AND Apache-2.0**，见闻及其衍生部分不会被改成 MIT。
+- 上游许可证、版权和修改记录均保留在 `vendor/bilibili-video/LICENSE`、`vendor/bilibili-video/NOTICE` 和根目录 `NOTICE.md` 中。
 
 第三方项目与许可证见 [NOTICE.md](NOTICE.md)。
 
