@@ -1,0 +1,14 @@
+node_modules/
+.venv*/
+tools/
+__pycache__/
+*.pyc
+.tmp/
+.env
+.env.*
+credentials/
+cookies.txt
+bilibili-cookies.txt
+qr_login.png
+qr_state.json
+bilibili-obsidian-video-notes.zip

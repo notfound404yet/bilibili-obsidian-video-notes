@@ -1,0 +1,20 @@
+{
+  "name": "bilibili-obsidian-video-notes",
+  "version": "1.0.0",
+  "description": "One-step Bilibili course video to Obsidian/iPad learning vault with real frames, handwriting and knowledge maps.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "setup": "node vendor/bilibili-video/scripts/setup-kimi.mjs",
+    "install": "node scripts/install.mjs",
+    "check": "node scripts/install.mjs --check",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/notfound404yet/bilibili-obsidian-video-notes.git"
+  }
+}

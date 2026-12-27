@@ -1,0 +1,164 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://local/bilibili-obsidian-notes/lesson_index.schema.json",
+  "title": "B 站课程逐 P 教学索引 lesson_index.json",
+  "description": "一门 B 站课程的分 P 清单：每 P 时长、本地视频、按时间轴切分的小节，以及每个小节对应的真实画面截图。verify_learning_vault.py 与 build_canvases.py 都以本文件（或其派生的 knowledge_graph.json）作为校验依据。",
+  "type": "object",
+  "required": [
+    "bvid",
+    "title",
+    "url",
+    "totalLessons",
+    "totalDurationSec",
+    "screenshotsDir",
+    "lessons"
+  ],
+  "properties": {
+    "bvid": {
+      "type": "string",
+      "pattern": "^BV[0-9A-Za-z]{10}$",
+      "description": "B 站视频 BV 号"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "课程标题"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri",
+      "pattern": "^https://",
+      "description": "课程主链接，如 https://www.bilibili.com/video/BVxxxxxxxxxx/"
+    },
+    "totalLessons": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "分 P 总数，必须等于 lessons 长度"
+    },
+    "totalDurationSec": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "全部分 P 时长之和（秒）"
+    },
+    "screenshotsDir": {
+      "type": "string",
+      "pattern": "^[^/\\\\]+$",
+      "description": "vault 内截图目录名（相对 vault 根，单层目录），如 notes_assets"
+    },
+    "notesFile": {
+      "type": "string",
+      "description": "转写汇总文件（可选，如 notes_raw.md），位于素材目录"
+    },
+    "lessons": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/definitions/lesson" }
+    }
+  },
+  "additionalProperties": true,
+  "definitions": {
+    "lesson": {
+      "type": "object",
+      "required": ["p", "title", "durationSec", "video", "videoUrl", "sections", "screenshots"],
+      "properties": {
+        "p": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "分 P 序号，从 1 开始连续"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "该 P 的真实视频标题（不含 P 前缀）：课程笔记首节 00:00 标题行显示它，课程视频入口笔记 H1 也用它"
+        },
+        "durationSec": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "该 P 时长（秒），来自真实视频探测"
+        },
+        "video": {
+          "type": "string",
+          "pattern": "^videos/p\\d+\\.mp4$",
+          "description": "vault 内本地视频相对路径，如 videos/p01.mp4"
+        },
+        "videoUrl": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://www\\.bilibili\\.com/video/BV[0-9A-Za-z]{10}/\\?p=\\d+&t=\\d+$",
+          "description": "B 站备用链接，带 p 与 t 参数"
+        },
+        "sections": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/definitions/section" }
+        },
+        "screenshots": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/screenshot" }
+        }
+      },
+      "additionalProperties": true
+    },
+    "section": {
+      "type": "object",
+      "required": ["id", "title", "startSec", "endSec", "url"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^p\\d+-s\\d+$",
+          "description": "小节 ID，格式 pXX-sN；knowledge_graph 的 node id 与之相同"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "小节标题（来自转写内容概括）；每 P 首节 startSec=0 固定为课程视频入口小节（不单独计知识点，课程笔记 00:00 标题行显示 lesson.title 而非本节标题）"
+        },
+        "startSec": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "小节起始秒（整数）"
+        },
+        "endSec": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "小节结束秒；首节从 0 开始，末节结束于 durationSec，相邻连续"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://www\\.bilibili\\.com/video/BV[0-9A-Za-z]{10}/\\?p=\\d+&t=\\d+$",
+          "description": "该小节 B 站定位链接，t=startSec"
+        }
+      },
+      "additionalProperties": true
+    },
+    "screenshot": {
+      "type": "object",
+      "required": ["file", "sec", "url", "caption"],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "^p\\d+_\\d{4}_.+\\.(jpg|jpeg|png)$",
+          "description": "截图文件名 pXX_MMSS_描述.jpg，MMSS 为该截图在 P 内的分钟秒"
+        },
+        "sec": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "截图对应的真实秒数，必须落在所属小节的 [startSec, endSec] 内"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://www\\.bilibili\\.com/video/BV[0-9A-Za-z]{10}/\\?p=\\d+&t=\\d+$",
+          "description": "该截图对应的 B 站链接"
+        },
+        "caption": {
+          "type": "string",
+          "minLength": 1,
+          "description": "截图内容说明"
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

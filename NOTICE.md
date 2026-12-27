@@ -1,0 +1,41 @@
+# 第三方项目与许可证
+
+本 Skill 的自身代码采用 **MIT License**，见根目录 `LICENSE`。以下第三方项目仍分别遵循其原始许可证。
+
+## Sense Now（见闻）
+
+- 项目：https://github.com/canyueY/sense-now
+- 作者/仓库所有者：canyueY
+- 用途：可选的视频索引与字幕、画面证据获取支持。
+- 许可证：Apache-2.0
+- 许可证原文：https://github.com/canyueY/sense-now/blob/main/LICENSE
+
+本仓库直接集成 `bilibili-video` 的源码（`vendor/bilibili-video`），不需要 Git Submodule；其上游及衍生部分继续遵循 Apache-2.0，上游 LICENSE 与 NOTICE 随源码保留。若后续复制、修改或再分发其代码，需保留其 LICENSE、版权和 NOTICE 信息，并清楚标注修改内容。
+
+## Video Notes
+
+- 项目：https://github.com/rekby/obsidian-video-notes
+- 用途：Obsidian vault 内本地视频播放、时间戳链接与截图插入。
+- 许可证：AGPL-3.0-or-later
+- 获取方式：运行时从作者仓库获取，不随本 Skill 分发其代码。
+
+## Obsidian
+
+- 项目：https://obsidian.md/
+- 用途：桌面端和 iPad 端笔记宿主。
+
+## 其他工具
+
+- yt-dlp：https://github.com/yt-dlp/yt-dlp
+- FFmpeg：https://ffmpeg.org/
+- faster-whisper：https://github.com/SYSTRAN/faster-whisper
+
+这些工具的名称、代码和商标均属于各自作者与项目。
+
+## bilibili-video 集成依赖
+
+- 项目：https://github.com/notfound404yet/bilibili-video
+- 集成版本：0.1.1（对应上游修订 30d212a 及后续安装修复）
+- 用途：B 站视频、字幕、真实视频帧和评论的索引与理解。
+- 许可证：Apache-2.0
+- 集成方式：源码直接包含于 `vendor/bilibili-video`，不需要 Git Submodule。
