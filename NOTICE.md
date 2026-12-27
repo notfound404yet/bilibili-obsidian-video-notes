@@ -1,6 +1,6 @@
 # 第三方项目与许可证
 
-本 Skill 的自身代码采用 **MIT License**，见根目录 `LICENSE`。以下第三方项目仍分别遵循其原始许可证。
+本 Skill 的自身代码采用 **MIT License**，见根目录 `LICENSE`。组合发布采用 **MIT AND Apache-2.0**；`vendor/bilibili-video` 及上游 Sense Now 组件不因合并而改变其 Apache-2.0 许可证。以下第三方项目仍分别遵循其原始许可证。
 
 ## Sense Now（见闻）
 
