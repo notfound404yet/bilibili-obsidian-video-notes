@@ -1,9 +1,9 @@
 {
   "name": "bilibili-obsidian-video-notes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "One-step Bilibili course video to Obsidian/iPad learning vault with real frames, handwriting and knowledge maps.",
   "type": "commonjs",
-  "license": "MIT",
+  "license": "MIT AND Apache-2.0",
   "engines": {
     "node": ">=20"
   },
