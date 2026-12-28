@@ -25,6 +25,14 @@ const PURE = (function () {
   const STROKE_TAPER = [0.45, 0.78];
   const ERASE_TOLERANCE = 22;
   const SAVE_DEBOUNCE_MS = 400;
+  const TOOL_SWIPE_THRESHOLD = 24;
+  const TOOL_SWIPE_RATIO = 1.4;
+  const TOOL_SWIPE_COOLDOWN_MS = 300;
+  const TOOL_TOUCH_DOUBLE_DELAY_MS = 290;
+  const TOUCH_CLICK_RECORD_MS = 1000;
+  const TOUCH_TAP_SLOP = 12;
+  const TOUCH_CLICK_GUARD_MS = 600;
+  const HW_SETTINGS_DEFAULTS = { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: PEN_WIDTH };
   const DEFAULT_IMAGE_HEIGHT = 1125;
   const GRAPH_MIN_SCALE = 0.25;
   const GRAPH_MAX_SCALE = 4;
@@ -250,6 +258,148 @@ const PURE = (function () {
       out.push([round2(Number(p[0])), round2(Number(p[1])), clampWidthFactor(f)]);
     }
     return out;
+  }
+
+  /* ---------- 手写批注：笔在工具栏按钮上横向滑动切换 画笔 / 擦除 ---------- */
+
+  function isToolSwipePointer(pointerType) {
+    return pointerType === 'pen';
+  }
+
+  // 方向无关：任意一次有效横向滑动都返回 'toggle'，由调用方在当前工具与另一工具间切换。
+  function resolveToolSwipe(dx, dy) {
+    const x = Number(dx);
+    const y = Number(dy);
+    if (!isFiniteNum(x) || !isFiniteNum(y)) return null;
+    const ax = Math.abs(x);
+    if (ax < TOOL_SWIPE_THRESHOLD) return null;
+    if (ax < Math.abs(y) * TOOL_SWIPE_RATIO) return null;
+    return 'toggle';
+  }
+
+  function toolSwipeCooldownActive(now, lastAt) {
+    const t = Number(now);
+    const last = Number(lastAt);
+    if (!isFiniteNum(t) || !isFiniteNum(last)) return false;
+    if (t < last) return false;
+    return t - last < TOOL_SWIPE_COOLDOWN_MS;
+  }
+
+  /* ---------- 手写设置：手指点击反复切换 / 单击·双击触发 / 清空按钮可见 ---------- */
+
+  function normalizeHwSettings(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    return {
+      fingerClickToggle: typeof r.fingerClickToggle === 'boolean' ? r.fingerClickToggle : HW_SETTINGS_DEFAULTS.fingerClickToggle,
+      touchTrigger: r.touchTrigger === 'double' || r.touchTrigger === 'single' ? r.touchTrigger : HW_SETTINGS_DEFAULTS.touchTrigger,
+      showClearButton: typeof r.showClearButton === 'boolean' ? r.showClearButton : HW_SETTINGS_DEFAULTS.showClearButton,
+      defaultPenWidth: sanitizePenWidth(r.defaultPenWidth)
+    };
+  }
+
+  function isToolTouchPointer(pointerType) {
+    return pointerType === 'touch';
+  }
+
+  function toolToggleNext(tool) {
+    return tool === 'erase' ? 'pen' : 'erase';
+  }
+
+  // 双击触发窗口：第一次 touch 点击后 TOOL_TOUCH_DOUBLE_DELAY_MS 内再点视为一次双击。
+  function toolTouchWindowOpen(pending, now) {
+    if (!pending || typeof pending !== 'object') return false;
+    const at = Number(pending.at);
+    const t = Number(now);
+    if (!isFiniteNum(at) || !isFiniteNum(t)) return false;
+    if (t < at) return false;
+    return t - at < TOOL_TOUCH_DOUBLE_DELAY_MS;
+  }
+
+  // 工具按钮点击决策：
+  // - 非 touch（笔 / 鼠标 / 键盘）或关闭手指反复切换：保持原按钮选择 'select'；
+  // - 手指单击：立即 'toggle'；
+  // - 手指双击：首次 'pending'（等待超时后按原按钮选择），窗口内第二次 'toggle' 一次。
+  function planToolButtonClick(opts) {
+    const o = opts && typeof opts === 'object' ? opts : {};
+    const s = normalizeHwSettings(o.settings);
+    const target = o.target === 'erase' ? 'erase' : 'pen';
+    if (o.touch !== true || !s.fingerClickToggle) {
+      return { action: 'select', target: target, pending: null };
+    }
+    if (s.touchTrigger !== 'double') {
+      return { action: 'toggle', target: target, pending: null };
+    }
+    const pending = o.pending && typeof o.pending === 'object' && typeof o.pending.target === 'string' ? o.pending : null;
+    const now = Number(o.now);
+    if (pending && toolTouchWindowOpen(pending, now)) {
+      return { action: 'toggle', target: target, pending: null };
+    }
+    return { action: 'pending', target: target, pending: { target: target, at: isFiniteNum(now) ? now : 0 } };
+  }
+
+  // 手指按下到抬起位移不超过 TOUCH_TAP_SLOP 才算点击，否则视为滚动。
+  function isToolTouchTap(rec, endX, endY) {
+    if (!rec || typeof rec !== 'object') return false;
+    const sx = Number(rec.startX);
+    const sy = Number(rec.startY);
+    const ex = Number(endX);
+    const ey = Number(endY);
+    if (!isFiniteNum(sx) || !isFiniteNum(sy) || !isFiniteNum(ex) || !isFiniteNum(ey)) return false;
+    const dx = ex - sx;
+    const dy = ey - sy;
+    return dx * dx + dy * dy <= TOUCH_TAP_SLOP * TOUCH_TAP_SLOP;
+  }
+
+  // pointerup 已处理手指点击后，按按钮 + 短时间窗口吞掉随后合成的 click，避免同一次点击切两次。
+  function toolTouchClickGuardActive(guard, now, button) {
+    if (!guard || typeof guard !== 'object') return false;
+    if (!button || guard.button !== button) return false;
+    const at = Number(guard.at);
+    const t = Number(now);
+    if (!isFiniteNum(at) || !isFiniteNum(t)) return false;
+    if (t < at) return false;
+    return t - at <= TOUCH_CLICK_GUARD_MS;
+  }
+
+  function hwSettingDefinitions(raw) {
+    const s = normalizeHwSettings(raw);
+    return [
+      {
+        key: 'fingerClickToggle',
+        name: '手指点击反复切换',
+        desc: '开启后，手指轻点「画笔 / 擦除」按钮会在两种工具间反复切换，轻点同一按钮位置也能来回切；关闭后恢复为点哪个按钮就用哪个工具（Apple Pencil 与鼠标不受影响）。',
+        type: 'toggle',
+        value: s.fingerClickToggle
+      },
+      {
+        key: 'touchTrigger',
+        name: '手指触发方式',
+        desc: '单击：手指轻点立即切换；双击：第一次轻点先等待约 0.3 秒，窗口内再次轻点只切换一次，超时未再点则按原按钮选择工具。',
+        type: 'dropdown',
+        value: s.touchTrigger,
+        options: [
+          { value: 'single', label: '单击' },
+          { value: 'double', label: '双击' }
+        ]
+      },
+      {
+        key: 'showClearButton',
+        name: '显示清空按钮',
+        desc: '在工具栏显示「清空」按钮（默认隐藏，避免手写时误触清空全部批注）。',
+        type: 'toggle',
+        value: s.showClearButton
+      },
+      {
+        key: 'defaultPenWidth',
+        name: '默认笔尖粗细',
+        desc: '2–24，默认 8。只对之后新打开、尚无手写粗细记录的截图生效；已有批注保留该图上次使用的粗细，当前已打开的截图不会被突然改粗改细。',
+        type: 'slider',
+        value: s.defaultPenWidth,
+        min: PEN_WIDTH_MIN,
+        max: PEN_WIDTH_MAX,
+        step: 1
+      }
+    ];
   }
 
   function sanitizeStroke(s) {
@@ -1128,6 +1278,14 @@ const PURE = (function () {
     STROKE_TAPER: STROKE_TAPER,
     ERASE_TOLERANCE: ERASE_TOLERANCE,
     SAVE_DEBOUNCE_MS: SAVE_DEBOUNCE_MS,
+    TOOL_SWIPE_THRESHOLD: TOOL_SWIPE_THRESHOLD,
+    TOOL_SWIPE_RATIO: TOOL_SWIPE_RATIO,
+    TOOL_SWIPE_COOLDOWN_MS: TOOL_SWIPE_COOLDOWN_MS,
+    TOOL_TOUCH_DOUBLE_DELAY_MS: TOOL_TOUCH_DOUBLE_DELAY_MS,
+    TOUCH_CLICK_RECORD_MS: TOUCH_CLICK_RECORD_MS,
+    TOUCH_TAP_SLOP: TOUCH_TAP_SLOP,
+    TOUCH_CLICK_GUARD_MS: TOUCH_CLICK_GUARD_MS,
+    HW_SETTINGS_DEFAULTS: HW_SETTINGS_DEFAULTS,
     DEFAULT_IMAGE_HEIGHT: DEFAULT_IMAGE_HEIGHT,
     GRAPH_MIN_SCALE: GRAPH_MIN_SCALE,
     GRAPH_MAX_SCALE: GRAPH_MAX_SCALE,
@@ -1159,6 +1317,17 @@ const PURE = (function () {
     velocityWidthFactor: velocityWidthFactor,
     smoothAlpha: smoothAlpha,
     taperStrokePoints: taperStrokePoints,
+    isToolSwipePointer: isToolSwipePointer,
+    resolveToolSwipe: resolveToolSwipe,
+    toolSwipeCooldownActive: toolSwipeCooldownActive,
+    normalizeHwSettings: normalizeHwSettings,
+    isToolTouchPointer: isToolTouchPointer,
+    toolToggleNext: toolToggleNext,
+    toolTouchWindowOpen: toolTouchWindowOpen,
+    planToolButtonClick: planToolButtonClick,
+    isToolTouchTap: isToolTouchTap,
+    toolTouchClickGuardActive: toolTouchClickGuardActive,
+    hwSettingDefinitions: hwSettingDefinitions,
     sanitizeStrokes: sanitizeStrokes,
     cloneStroke: cloneStroke,
     createEmptyAnnotation: createEmptyAnnotation,
@@ -1237,8 +1406,24 @@ const BasePlugin =
     registerMarkdownPostProcessor() {}
     registerMarkdownCodeBlockProcessor() {}
     addCommand() {}
+    addSettingTab() {}
+    async loadData() {
+      return null;
+    }
+    async saveData() {}
   };
 const MarkdownRenderChild = (ObsidianNS && ObsidianNS.MarkdownRenderChild) || null;
+const BaseSettingTab =
+  (ObsidianNS && ObsidianNS.PluginSettingTab) ||
+  class PluginSettingTabStub {
+    constructor(app, plugin) {
+      this.app = app;
+      this.plugin = plugin;
+      this.containerEl = null;
+    }
+    display() {}
+    hide() {}
+  };
 
 /* ============================================================================
  * AnnotationStore：通过 vault API 读写 手写批注/<...>.json
@@ -1468,6 +1653,16 @@ function waitForImage(img, timeoutMs) {
   });
 }
 
+function resolveHwSettings(source) {
+  try {
+    if (source && typeof source.getHwSettings === 'function') return PURE.normalizeHwSettings(source.getHwSettings());
+    if (source && source.hwSettings) return PURE.normalizeHwSettings(source.hwSettings);
+  } catch (err) {
+    /* 读取设置失败时退回默认值 */
+  }
+  return PURE.normalizeHwSettings(null);
+}
+
 class HandwritingComponent {
   constructor(plugin, img, imagePath, sourcePath) {
     this.plugin = plugin;
@@ -1481,7 +1676,8 @@ class HandwritingComponent {
     this.history = [];
     this.tool = 'pen';
     this.color = 'black';
-    this.penWidth = PURE.PEN_WIDTH;
+    this._hwSettings = resolveHwSettings(plugin);
+    this.penWidth = this._hwSettings.defaultPenWidth;
     this.ready = false;
     this.destroyed = false;
     this.stageWidth = 0;
@@ -1491,6 +1687,18 @@ class HandwritingComponent {
     this._erasing = false;
     this._pan = null;
     this._resizeState = null;
+    this._toolSwipe = null;
+    this._toolSwipeClickGuardAt = NaN;
+    this._toolSwipeSwitchAt = NaN;
+    this._toolSwipeWinBound = false;
+    this._toolSwipeWinMove = null;
+    this._toolSwipeWinUp = null;
+    this._toolSwipeWinCancel = null;
+    this._pendingToolClick = null;
+    this._pendingToolClickTimer = 0;
+    this._pendingToolClickSeq = 0;
+    this._touchButtonDown = null;
+    this._toolTouchClickGuard = null;
     this._raf = 0;
     this._resizeObs = null;
     this._status = 'saved';
@@ -1637,6 +1845,7 @@ class HandwritingComponent {
     hint.textContent = '用 Apple Pencil 或鼠标书写；手指滑动页面滚动。拖下方调节杆可加高书写区，笔迹保存在 手写批注/ 目录。';
     el.appendChild(hint);
 
+    this._syncClearButtonVisibility();
     this._bindUi();
   }
 
@@ -1666,13 +1875,14 @@ class HandwritingComponent {
     if (ann) {
       this.imageHeight = naturalHeight > 0 ? naturalHeight : ann.imageHeight;
       this.extraHeight = PURE.clampExtraHeight(ann.extraHeight);
-      this.penWidth = PURE.sanitizePenWidth(ann.penWidth);
       this.strokes = PURE.sanitizeStrokes(ann.strokes).map(PURE.cloneStroke);
+      if (this.strokes.length) this.penWidth = PURE.sanitizePenWidth(ann.penWidth, this._hwSettings.defaultPenWidth);
+      else this.penWidth = PURE.sanitizePenWidth(this._hwSettings.defaultPenWidth);
       this._setStatus('saved', true);
     } else {
       this.imageHeight = naturalHeight;
       this.extraHeight = PURE.DEFAULT_EXTRA_HEIGHT;
-      this.penWidth = PURE.PEN_WIDTH;
+      this.penWidth = PURE.sanitizePenWidth(this._hwSettings.defaultPenWidth);
       this.strokes = [];
       this._setStatus('saved', true);
     }
@@ -1836,8 +2046,317 @@ class HandwritingComponent {
     this._setActiveButtons();
   }
 
+  /* ---------- 手写设置实时应用：手指点击反复切换 / 清空按钮可见 ---------- */
+
+  applyHwSettings(raw) {
+    this._hwSettings = PURE.normalizeHwSettings(raw);
+    this._syncClearButtonVisibility();
+    this._cancelPendingToolClick();
+    this._touchButtonDown = null;
+    this._toolTouchClickGuard = null;
+    this._syncEmptyBoardPenWidth();
+  }
+
+  _syncEmptyBoardPenWidth() {
+    if (this.strokes.length || this._currentStroke || this._activePointerId !== null) return false;
+    this.penWidth = PURE.sanitizePenWidth(this._hwSettings && this._hwSettings.defaultPenWidth);
+    this._syncWidthUi();
+    return true;
+  }
+
+  _syncClearButtonVisibility() {
+    if (!this.btnClear) return;
+    const show = !!this._hwSettings.showClearButton;
+    this.btnClear.style.display = show ? '' : 'none';
+    if (this.btnClear.classList) this.btnClear.classList.toggle('sn-hw-clear-hidden', !show);
+  }
+
+  _cancelPendingToolClick() {
+    if (this._pendingToolClickTimer) {
+      try {
+        clearTimeout(this._pendingToolClickTimer);
+      } catch (err) {
+        /* ignore */
+      }
+      this._pendingToolClickTimer = 0;
+    }
+    this._pendingToolClick = null;
+    this._pendingToolClickSeq++;
+  }
+
+  _isTouchToolClick(e, b) {
+    const pt = e ? e.pointerType : undefined;
+    if (pt === 'touch') return true;
+    if (pt === 'mouse' || pt === 'pen') return false;
+    const rec = this._touchButtonDown;
+    if (!rec || !b || rec.button !== b) return false;
+    const now = this._eventTime(e);
+    if (!PURE.isFiniteNum(now) || !PURE.isFiniteNum(rec.at)) return false;
+    const dt = now - rec.at;
+    return dt >= 0 && dt <= PURE.TOUCH_CLICK_RECORD_MS;
+  }
+
+  _recordTouchButtonDown(e, b) {
+    if (!e) return;
+    const pt = e.pointerType;
+    if (pt === 'touch') {
+      this._toolTouchClickGuard = null;
+      if (b === this.btnPen || b === this.btnErase) {
+        this._touchButtonDown = {
+          button: b,
+          pointerId: e.pointerId,
+          at: this._eventTime(e),
+          startX: Number(e.clientX),
+          startY: Number(e.clientY)
+        };
+      } else {
+        this._touchButtonDown = null;
+      }
+      return;
+    }
+    if (pt === 'mouse' || pt === 'pen') {
+      this._touchButtonDown = null;
+      this._toolTouchClickGuard = null;
+    }
+  }
+
+  _onToolPointerCancel(e) {
+    if (!e) return;
+    const rec = this._touchButtonDown;
+    if (e.pointerType === 'touch' || (rec && e.pointerId === rec.pointerId)) {
+      this._touchButtonDown = null;
+      this._toolTouchClickGuard = null;
+      this._cancelPendingToolClick();
+    }
+  }
+
+  _applyToolClickPlan(move, now) {
+    if (move.action === 'toggle') {
+      this._cancelPendingToolClick();
+      const next = PURE.toolToggleNext(this.tool);
+      if (this.tool !== next) this._setTool(next);
+    } else if (move.action === 'pending') {
+      this._cancelPendingToolClick();
+      const token = ++this._pendingToolClickSeq;
+      this._pendingToolClick = { target: move.target, at: move.pending ? move.pending.at : now, token: token };
+      this._pendingToolClickTimer = setTimeout(() => this._onPendingToolClickTimer(token), PURE.TOOL_TOUCH_DOUBLE_DELAY_MS);
+    } else {
+      this._cancelPendingToolClick();
+      this._setTool(move.target);
+    }
+  }
+
+  // 手指在「画笔 / 擦除」按钮上抬起：直接按可信的 pointerup 处理点击（不依赖合成 click 的 pointerType），
+  // 位移超过 TOUCH_TAP_SLOP 视为滚动不触发；处理过后登记短时点击守卫，吞掉随后合成的 click。
+  _onToolTouchUp(e) {
+    if (!e || this.destroyed) return;
+    if (!PURE.isToolTouchPointer(e.pointerType)) return;
+    const rec = this._touchButtonDown;
+    if (!rec) return;
+    if (e.pointerId !== rec.pointerId) return;
+    this._touchButtonDown = null;
+    const upBtn = this._toolSwipeButtonFromEvent(e, e.target && e.target.closest ? e.target.closest('button') : null);
+    if (upBtn && upBtn !== rec.button) return;
+    const btn = upBtn || rec.button;
+    if (btn !== this.btnPen && btn !== this.btnErase) return;
+    if (!PURE.isToolTouchTap(rec, e.clientX, e.clientY)) return;
+    const now = this._eventTime(e);
+    const move = PURE.planToolButtonClick({
+      settings: this._hwSettings,
+      touch: true,
+      target: btn.getAttribute('data-tool'),
+      pending: this._pendingToolClick,
+      now: now
+    });
+    if (move.action === 'select') return;
+    this._toolTouchClickGuard = { button: btn, at: now };
+    this._applyToolClickPlan(move, now);
+  }
+
+  // 合成 click 若命中刚在 pointerup 处理过的同一按钮且处于短时窗口内，就吞掉它，防止再切一次。
+  _isToolTouchClickGuarded(e, b) {
+    const guard = this._toolTouchClickGuard;
+    if (!guard) return false;
+    this._toolTouchClickGuard = null;
+    return PURE.toolTouchClickGuardActive(guard, this._eventTime(e), b);
+  }
+
+  _handleToolButtonClick(e, b) {
+    if (this.destroyed) return;
+    const now = this._eventTime(e);
+    const touch = this._isTouchToolClick(e, b);
+    this._touchButtonDown = null;
+    const move = PURE.planToolButtonClick({
+      settings: this._hwSettings,
+      touch: touch,
+      target: b.getAttribute('data-tool'),
+      pending: this._pendingToolClick,
+      now: now
+    });
+    this._applyToolClickPlan(move, now);
+  }
+
+  _onPendingToolClickTimer(token) {
+    if (this.destroyed) return;
+    const pending = this._pendingToolClick;
+    if (!pending || pending.token !== token) return;
+    this._pendingToolClick = null;
+    this._pendingToolClickTimer = 0;
+    this._setTool(pending.target);
+  }
+
+  // 笔落在「画笔 / 擦除」按钮上后横向滑动切换工具；全程只跟踪同一 pointerId，
+  // 不触碰画布，因此不会产生或擦除任何笔迹。
+  _toolSwipeButtonFromEvent(e, buttonArg) {
+    const t = e ? e.target : null;
+    if (t === this.btnPen || t === this.btnErase) return t;
+    if (buttonArg === this.btnPen || buttonArg === this.btnErase) return buttonArg;
+    return null;
+  }
+
+  _bindToolSwipeWindow() {
+    if (this._toolSwipeWinBound) return;
+    if (typeof window === 'undefined' || !window || typeof window.addEventListener !== 'function') return;
+    this._toolSwipeWinBound = true;
+    this._toolSwipeWinMove = (e) => this._onToolSwipeMove(e);
+    this._toolSwipeWinUp = (e) => this._onToolSwipeUp(e);
+    this._toolSwipeWinCancel = (e) => this._onToolSwipeCancel(e);
+    try {
+      window.addEventListener('pointermove', this._toolSwipeWinMove, true);
+      window.addEventListener('pointerup', this._toolSwipeWinUp, true);
+      window.addEventListener('pointercancel', this._toolSwipeWinCancel, true);
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  _unbindToolSwipeWindow() {
+    if (!this._toolSwipeWinBound) return;
+    this._toolSwipeWinBound = false;
+    if (typeof window !== 'undefined' && window && typeof window.removeEventListener === 'function') {
+      try {
+        window.removeEventListener('pointermove', this._toolSwipeWinMove, true);
+        window.removeEventListener('pointerup', this._toolSwipeWinUp, true);
+        window.removeEventListener('pointercancel', this._toolSwipeWinCancel, true);
+      } catch (err) {
+        /* ignore */
+      }
+    }
+    this._toolSwipeWinMove = null;
+    this._toolSwipeWinUp = null;
+    this._toolSwipeWinCancel = null;
+  }
+
+  _onToolSwipeDown(e, buttonArg) {
+    if (!e || this.destroyed) return;
+    if (!PURE.isToolSwipePointer(e.pointerType)) return;
+    const button = this._toolSwipeButtonFromEvent(e, buttonArg);
+    if (!button) return;
+    if (this._toolSwipe) return;
+    const x = Number(e.clientX);
+    const y = Number(e.clientY);
+    if (!PURE.isFiniteNum(x) || !PURE.isFiniteNum(y)) return;
+    this._toolSwipeClickGuardAt = NaN;
+    this._toolSwipe = {
+      pointerId: e.pointerId,
+      startX: x,
+      startY: y,
+      lastX: x,
+      lastY: y,
+      button: button,
+      hint: null
+    };
+    try {
+      if (typeof button.setPointerCapture === 'function') button.setPointerCapture(e.pointerId);
+    } catch (err) {
+      /* ignore */
+    }
+    if (this.el && this.el.classList) this.el.classList.add('sn-hw-swiping');
+    this._bindToolSwipeWindow();
+  }
+
+  _updateToolSwipeHint(sw) {
+    if (!sw) return;
+    const target = PURE.resolveToolSwipe(sw.lastX - sw.startX, sw.lastY - sw.startY)
+      ? (this.tool === 'erase' ? 'pen' : 'erase')
+      : null;
+    if (target === sw.hint) return;
+    if (sw.hint) {
+      const oldBtn = sw.hint === 'erase' ? this.btnErase : this.btnPen;
+      if (oldBtn && oldBtn.classList) oldBtn.classList.remove('sn-hw-swipe-hint');
+    }
+    sw.hint = target;
+    if (target) {
+      const nextBtn = target === 'erase' ? this.btnErase : this.btnPen;
+      if (nextBtn && nextBtn.classList) nextBtn.classList.add('sn-hw-swipe-hint');
+    }
+  }
+
+  _onToolSwipeMove(e) {
+    const sw = this._toolSwipe;
+    if (!sw || !e || e.pointerId !== sw.pointerId) return;
+    const x = Number(e.clientX);
+    const y = Number(e.clientY);
+    if (PURE.isFiniteNum(x)) sw.lastX = x;
+    if (PURE.isFiniteNum(y)) sw.lastY = y;
+    this._updateToolSwipeHint(sw);
+  }
+
+  _onToolSwipeUp(e) {
+    const sw = this._toolSwipe;
+    if (!sw || !e || e.pointerId !== sw.pointerId) return;
+    const x = Number(e.clientX);
+    const y = Number(e.clientY);
+    if (PURE.isFiniteNum(x)) sw.lastX = x;
+    if (PURE.isFiniteNum(y)) sw.lastY = y;
+    this._finishToolSwipe(sw, true, e);
+  }
+
+  _onToolSwipeCancel(e) {
+    const sw = this._toolSwipe;
+    if (!sw || !e || e.pointerId !== sw.pointerId) return;
+    this._finishToolSwipe(sw, false, e);
+  }
+
+  _teardownToolSwipe(sw) {
+    this._toolSwipe = null;
+    this._unbindToolSwipeWindow();
+    if (this.el && this.el.classList) this.el.classList.remove('sn-hw-swiping');
+    if (!sw) return;
+    if (sw.hint) {
+      const oldBtn = sw.hint === 'erase' ? this.btnErase : this.btnPen;
+      if (oldBtn && oldBtn.classList) oldBtn.classList.remove('sn-hw-swipe-hint');
+    }
+    try {
+      if (sw.button && typeof sw.button.releasePointerCapture === 'function') {
+        sw.button.releasePointerCapture(sw.pointerId);
+      }
+    } catch (err) {
+      /* ignore */
+    }
+  }
+
+  _finishToolSwipe(sw, commit, e) {
+    this._teardownToolSwipe(sw);
+    if (!commit || !sw) return;
+    const swiped = PURE.resolveToolSwipe(sw.lastX - sw.startX, sw.lastY - sw.startY);
+    if (!swiped) return;
+    this._cancelPendingToolClick();
+    const now = this._eventTime(e);
+    this._toolSwipeClickGuardAt = now;
+    if (PURE.toolSwipeCooldownActive(now, this._toolSwipeSwitchAt)) return;
+    this._toolSwipeSwitchAt = now;
+    const next = this.tool === 'erase' ? 'pen' : 'erase';
+    if (this.tool !== next) this._setTool(next);
+  }
+
+  _isToolSwipeClickGuarded(e) {
+    return PURE.toolSwipeCooldownActive(this._eventTime(e), this._toolSwipeClickGuardAt);
+  }
+
   _setColor(color) {
     if (!PURE.PEN_COLORS[color]) return;
+    this._cancelPendingToolClick();
     this.color = color;
     this.tool = 'pen';
     this._setActiveButtons();
@@ -2107,6 +2626,7 @@ class HandwritingComponent {
     const removed = this.strokes.splice(idx, 1)[0];
     this.history.push({ type: 'erase', stroke: removed, index: idx });
     this._updateCount();
+    this._syncEmptyBoardPenWidth();
     this._save();
     this._scheduleRender();
     return true;
@@ -2125,6 +2645,7 @@ class HandwritingComponent {
       this.strokes = item.strokes.map(PURE.cloneStroke);
     }
     this._updateCount();
+    this._syncEmptyBoardPenWidth();
     this._save();
     this._scheduleRender();
   }
@@ -2143,6 +2664,7 @@ class HandwritingComponent {
     this.history.push({ type: 'clear', strokes: this.strokes.map(PURE.cloneStroke) });
     this.strokes = [];
     this._updateCount();
+    this._syncEmptyBoardPenWidth();
     this._save();
     this._scheduleRender();
   }
@@ -2175,15 +2697,44 @@ class HandwritingComponent {
       if (!b) return;
       e.preventDefault();
       e.stopPropagation();
-      if (b.hasAttribute('data-tool')) this._setTool(b.getAttribute('data-tool'));
-      else if (b.hasAttribute('data-color')) this._setColor(b.getAttribute('data-color'));
-      else if (b.getAttribute('data-action') === 'undo') this._undo();
-      else if (b.getAttribute('data-action') === 'clear') this._clear();
+      if (b.hasAttribute('data-tool')) {
+        if (this._isToolSwipeClickGuarded(e)) {
+          this._touchButtonDown = null;
+          this._cancelPendingToolClick();
+          return;
+        }
+        if (this._isToolTouchClickGuarded(e, b)) {
+          this._touchButtonDown = null;
+          return;
+        }
+        this._handleToolButtonClick(e, b);
+      } else if (b.hasAttribute('data-color')) {
+        this._touchButtonDown = null;
+        this._setColor(b.getAttribute('data-color'));
+      } else if (b.getAttribute('data-action') === 'undo') {
+        this._touchButtonDown = null;
+        this._undo();
+      } else if (b.getAttribute('data-action') === 'clear') {
+        this._touchButtonDown = null;
+        this._clear();
+      }
     });
     this.el.addEventListener('pointerdown', (e) => {
       const b = e.target && e.target.closest ? e.target.closest('button') : null;
       if (b) e.stopPropagation();
+      this._recordTouchButtonDown(e, b);
+      this._onToolSwipeDown(e, b);
     });
+    this.el.addEventListener('pointermove', (e) => this._onToolSwipeMove(e));
+    this.el.addEventListener('pointerup', (e) => {
+      this._onToolSwipeUp(e);
+      this._onToolTouchUp(e);
+    });
+    this.el.addEventListener('pointercancel', (e) => {
+      this._onToolPointerCancel(e);
+      this._onToolSwipeCancel(e);
+    });
+    this.el.addEventListener('lostpointercapture', (e) => this._onToolSwipeCancel(e));
 
     const applyWidth = (e) => {
       const src = e && e.target && e.target.value !== undefined ? e.target : this.widthRange;
@@ -2288,6 +2839,12 @@ class HandwritingComponent {
     this._activePointerId = null;
     this._currentStroke = null;
     this._smooth = null;
+    this._toolSwipeClickGuardAt = NaN;
+    this._toolSwipeSwitchAt = NaN;
+    this._cancelPendingToolClick();
+    this._touchButtonDown = null;
+    this._toolTouchClickGuard = null;
+    this._teardownToolSwipe(this._toolSwipe);
     if (this._raf) {
       const caf = typeof cancelAnimationFrame === 'function' ? cancelAnimationFrame : clearTimeout;
       try {
@@ -3477,11 +4034,211 @@ function notifyUser(msg) {
 }
 
 /* ============================================================================
+ * 手写设置页（Obsidian 原生 PluginSettingTab；无 Obsidian Setting API 时退回 DOM 控件）
+ * ========================================================================== */
+class HwSettingTab extends BaseSettingTab {
+  constructor(app, plugin) {
+    super(app, plugin);
+    this.app = app;
+    this.plugin = plugin;
+  }
+
+  _current() {
+    try {
+      if (this.plugin && typeof this.plugin.getHwSettings === 'function') return this.plugin.getHwSettings();
+    } catch (err) {
+      /* ignore */
+    }
+    return PURE.normalizeHwSettings(null);
+  }
+
+  _update(patch) {
+    try {
+      if (this.plugin && typeof this.plugin.updateHwSettings === 'function') return this.plugin.updateHwSettings(patch);
+    } catch (err) {
+      /* ignore */
+    }
+    return this._current();
+  }
+
+  display() {
+    const containerEl = this.containerEl;
+    if (!containerEl) return;
+    try {
+      if (typeof containerEl.empty === 'function') {
+        containerEl.empty();
+      } else if (Array.isArray(containerEl.children)) {
+        while (containerEl.children.length) {
+          const last = containerEl.children[containerEl.children.length - 1];
+          if (typeof containerEl.removeChild === 'function') containerEl.removeChild(last);
+          else containerEl.children.pop();
+        }
+      }
+    } catch (err) {
+      /* ignore */
+    }
+    const defs = PURE.hwSettingDefinitions(this._current());
+    const NS = ObsidianNS;
+    if (NS && typeof NS.Setting === 'function') {
+      for (const def of defs) {
+        try {
+          const setting = new NS.Setting(containerEl).setName(def.name).setDesc(def.desc);
+          if (def.type === 'toggle') {
+            setting.addToggle((t) => {
+              t.setValue(!!def.value).onChange((v) => {
+                this._update({ [def.key]: !!v });
+              });
+              return t;
+            });
+          } else if (def.type === 'dropdown') {
+            setting.addDropdown((d) => {
+              for (const opt of def.options || []) d.addOption(opt.value, opt.label);
+              d.setValue(def.value).onChange((v) => {
+                this._update({ [def.key]: v });
+              });
+              return d;
+            });
+          } else if (def.type === 'slider') {
+            let valueEl = null;
+            try {
+              const ctrl = setting.controlEl;
+              const nativeDoc = (ctrl && ctrl.ownerDocument) || containerEl.ownerDocument || (typeof document !== 'undefined' ? document : null);
+              if (ctrl && typeof ctrl.appendChild === 'function' && nativeDoc && typeof nativeDoc.createElement === 'function') {
+                valueEl = nativeDoc.createElement('span');
+                valueEl.className = 'sn-hw-setting-range-value';
+                valueEl.setAttribute('data-setting-range-value', def.key);
+                valueEl.textContent = String(def.value);
+                ctrl.appendChild(valueEl);
+              }
+            } catch (err) {
+              valueEl = null;
+            }
+            setting.addSlider((s) => {
+              s.setLimits(def.min, def.max, def.step).setValue(def.value);
+              if (typeof s.setDynamicTooltip === 'function') s.setDynamicTooltip();
+              if (typeof s.onChange === 'function') {
+                s.onChange((v) => {
+                  const cur = this._current();
+                  const current = cur && Object.prototype.hasOwnProperty.call(cur, def.key) ? cur[def.key] : def.value;
+                  const numeric = v !== '' && typeof v !== 'boolean' && v !== null && v !== undefined && Number.isFinite(Number(v));
+                  const next = numeric ? PURE.normalizeHwSettings(Object.assign({}, cur, { [def.key]: v }))[def.key] : current;
+                  if (next !== current) this._update({ [def.key]: v });
+                  if (valueEl) valueEl.textContent = String(next);
+                });
+              }
+              return s;
+            });
+          }
+        } catch (err) {
+          /* 单个设置项渲染失败不影响其它项 */
+        }
+      }
+      return;
+    }
+    const doc = containerEl.ownerDocument || (typeof document !== 'undefined' ? document : null);
+    if (!doc || typeof doc.createElement !== 'function') return;
+    const heading = doc.createElement('h3');
+    heading.textContent = 'Study Notes Enhanced 手写设置';
+    containerEl.appendChild(heading);
+    for (const def of defs) {
+      const row = doc.createElement('div');
+      row.className = 'sn-hw-setting-item';
+      row.setAttribute('data-setting', def.key);
+      const nameEl = doc.createElement('div');
+      nameEl.className = 'sn-hw-setting-name';
+      nameEl.textContent = def.name;
+      const descEl = doc.createElement('div');
+      descEl.className = 'sn-hw-setting-desc';
+      descEl.textContent = def.desc;
+      row.appendChild(nameEl);
+      row.appendChild(descEl);
+      if (def.type === 'toggle') {
+        const btn = doc.createElement('button');
+        btn.type = 'button';
+        btn.className = 'sn-hw-setting-toggle';
+        btn.setAttribute('data-setting-toggle', def.key);
+        const sync = (on) => {
+          btn.textContent = on ? '已开启' : '已关闭';
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+          if (btn.classList) btn.classList.toggle('is-active', !!on);
+        };
+        sync(!!def.value);
+        btn.addEventListener('click', () => {
+          const next = !this._current()[def.key];
+          this._update({ [def.key]: next });
+          sync(!!this._current()[def.key]);
+        });
+        row.appendChild(btn);
+      } else if (def.type === 'dropdown') {
+        const group = doc.createElement('div');
+        group.className = 'sn-hw-setting-options';
+        group.setAttribute('data-setting-dropdown', def.key);
+        const items = [];
+        for (const opt of def.options || []) {
+          const ob = doc.createElement('button');
+          ob.type = 'button';
+          ob.className = 'sn-hw-setting-option';
+          ob.textContent = opt.label;
+          ob.setAttribute('data-value', opt.value);
+          const active = def.value === opt.value;
+          if (active && ob.classList) ob.classList.add('is-active');
+          ob.setAttribute('aria-pressed', active ? 'true' : 'false');
+          ob.addEventListener('click', () => {
+            this._update({ [def.key]: opt.value });
+            const cur = this._current();
+            for (const it of items) {
+              const on = cur[def.key] === it.btn.getAttribute('data-value');
+              if (it.btn.classList) it.btn.classList.toggle('is-active', on);
+              it.btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+            }
+          });
+          items.push({ btn: ob, value: opt.value });
+          group.appendChild(ob);
+        }
+        row.appendChild(group);
+      } else if (def.type === 'slider') {
+        const wrap = doc.createElement('div');
+        wrap.className = 'sn-hw-setting-slider';
+        const input = doc.createElement('input');
+        input.type = 'range';
+        input.className = 'sn-hw-setting-range';
+        input.setAttribute('data-setting-range', def.key);
+        input.min = String(def.min);
+        input.max = String(def.max);
+        input.step = String(def.step);
+        input.value = String(def.value);
+        const valEl = doc.createElement('span');
+        valEl.className = 'sn-hw-setting-range-value';
+        valEl.setAttribute('data-setting-range-value', def.key);
+        valEl.textContent = String(def.value);
+        const syncRange = () => {
+          const cur = this._current();
+          const current = cur && Object.prototype.hasOwnProperty.call(cur, def.key) ? cur[def.key] : def.value;
+          const raw = input.value;
+          const numeric = raw !== '' && typeof raw !== 'boolean' && raw !== null && raw !== undefined && Number.isFinite(Number(raw));
+          const next = numeric ? PURE.normalizeHwSettings(Object.assign({}, cur, { [def.key]: raw }))[def.key] : current;
+          if (next !== current) this._update({ [def.key]: raw });
+          valEl.textContent = String(next);
+          input.value = String(next);
+        };
+        input.addEventListener('input', syncRange);
+        input.addEventListener('change', syncRange);
+        wrap.appendChild(input);
+        wrap.appendChild(valEl);
+        row.appendChild(wrap);
+      }
+      containerEl.appendChild(row);
+    }
+  }
+}
+
+/* ============================================================================
  * 插件主类
  * ========================================================================== */
 class StudyNotesEnhancedPlugin extends BasePlugin {
   async onload() {
     this._cleanedUp = false;
+    await this._loadHwSettings();
     this.store = new AnnotationStore(this.app);
     this.components = new Set();
     this.graphRenderers = new Set();
@@ -3552,6 +4309,14 @@ class StudyNotesEnhancedPlugin extends BasePlugin {
       console.warn('[study-notes-enhanced] 手写主动扫描初始化失败（已跳过）', err);
     }
 
+    if (typeof this.addSettingTab === 'function') {
+      try {
+        this.addSettingTab(new HwSettingTab(this.app, this));
+      } catch (err) {
+        /* ignore */
+      }
+    }
+
     if (typeof this.addCommand === 'function') {
       try {
         this.addCommand({
@@ -3564,6 +4329,11 @@ class StudyNotesEnhancedPlugin extends BasePlugin {
             );
           }
         });
+        this.addCommand({
+          id: 'open-handwriting-settings',
+          name: '打开手写设置',
+          callback: () => this.openHandwritingSettings()
+        });
       } catch (err) {
         /* ignore */
       }
@@ -3574,6 +4344,69 @@ class StudyNotesEnhancedPlugin extends BasePlugin {
 
   onunload() {
     this._cleanup();
+  }
+
+  /* ---------- 手写设置存储（plugin.loadData / saveData）与实时应用 ---------- */
+
+  async _loadHwSettings() {
+    let raw = null;
+    try {
+      if (typeof this.loadData === 'function') raw = await this.loadData();
+    } catch (err) {
+      raw = null;
+    }
+    this.hwSettings = PURE.normalizeHwSettings(raw);
+    return this.hwSettings;
+  }
+
+  getHwSettings() {
+    if (!this.hwSettings) this.hwSettings = PURE.normalizeHwSettings(null);
+    return PURE.normalizeHwSettings(this.hwSettings);
+  }
+
+  updateHwSettings(patch) {
+    const cur = this.getHwSettings();
+    const merged = Object.assign({}, cur, patch && typeof patch === 'object' ? patch : {});
+    this.hwSettings = PURE.normalizeHwSettings(merged);
+    this._applyHwSettingsToComponents();
+    try {
+      if (typeof this.saveData === 'function') {
+        const p = this.saveData(this.getHwSettings());
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      }
+    } catch (err) {
+      /* ignore */
+    }
+    return this.getHwSettings();
+  }
+
+  _applyHwSettingsToComponents() {
+    if (!this.components) return;
+    const snapshot = this.getHwSettings();
+    for (const c of Array.from(this.components)) {
+      if (!c || typeof c.applyHwSettings !== 'function') continue;
+      try {
+        c.applyHwSettings(snapshot);
+      } catch (err) {
+        /* 单个组件应用失败不影响其它组件 */
+      }
+    }
+  }
+
+  openHandwritingSettings() {
+    try {
+      const setting = this.app && this.app.setting;
+      if (setting && typeof setting.open === 'function') {
+        setting.open();
+        const id = this.manifest && this.manifest.id;
+        if (id && typeof setting.openTabById === 'function') setting.openTabById(id);
+        return true;
+      }
+    } catch (err) {
+      /* ignore */
+    }
+    notifyUser('请在「设置 → 第三方插件 → Study Notes Enhanced」中调整手写设置');
+    return false;
   }
 
   _cleanup() {
@@ -4376,6 +5209,7 @@ module.exports.__internals = {
   HandwritingComponent: HandwritingComponent,
   GraphRenderer: GraphRenderer,
   GraphHighlighter: GraphHighlighter,
+  HwSettingTab: HwSettingTab,
   ensureAnnotationFolder: ensureAnnotationFolder,
   rectExitPoint: rectExitPoint,
   findScrollableContainer: findScrollableContainer

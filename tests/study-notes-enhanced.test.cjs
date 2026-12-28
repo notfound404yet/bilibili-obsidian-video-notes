@@ -93,7 +93,7 @@ function fakeImg(attrs, embedAttrs) {
 async function run() {
   /* ---------- 模块导出与常量 ---------- */
   ok(typeof C === 'function', 'plugin export is a class/function');
-  eq(Object.keys(P).length, 94, 'PURE export key count');
+  eq(Object.keys(P).length, 113, 'PURE export key count');
   ok(typeof P.isAcceptedImagePath === 'function');
   ok(typeof P.isInEditorContext === 'function');
   ok(typeof P.imageLinkCandidates === 'function');
@@ -107,6 +107,7 @@ async function run() {
   ok(typeof C.__internals.HandwritingComponent === 'function');
   ok(typeof C.__internals.GraphRenderer === 'function');
   ok(typeof C.__internals.GraphHighlighter === 'function');
+  ok(typeof C.__internals.HwSettingTab === 'function');
   ok(typeof C.__internals.ensureAnnotationFolder === 'function');
   ok(typeof C.__internals.rectExitPoint === 'function');
   ok(typeof C.__internals.findScrollableContainer === 'function');
@@ -133,9 +134,125 @@ async function run() {
   eq(P.STROKE_TAPER, [0.45, 0.78]);
   eq(P.ERASE_TOLERANCE, 22);
   eq(P.SAVE_DEBOUNCE_MS, 400);
+  eq(P.TOOL_SWIPE_THRESHOLD, 24);
+  eq(P.TOOL_SWIPE_RATIO, 1.4);
+  eq(P.TOOL_SWIPE_COOLDOWN_MS, 300);
   eq(P.DEFAULT_IMAGE_HEIGHT, 1125);
   eq(P.GRAPH_MIN_SCALE, 0.25);
   eq(P.GRAPH_MAX_SCALE, 4);
+
+  /* ---------- 0.5.0 笔滑动切换工具：PURE 纯函数 ---------- */
+  eq(P.isToolSwipePointer('pen'), true);
+  eq([P.isToolSwipePointer('touch'), P.isToolSwipePointer('mouse'), P.isToolSwipePointer(undefined), P.isToolSwipePointer(null)], [false, false, false, false]);
+  eq(P.resolveToolSwipe(24, 0), 'toggle');
+  eq(P.resolveToolSwipe(-24, 0), 'toggle');
+  eq(P.resolveToolSwipe(160, 12), 'toggle');
+  eq(P.resolveToolSwipe(-160, 12), 'toggle');
+  eq(P.resolveToolSwipe(24, 17), 'toggle');
+  eq(P.resolveToolSwipe(-24, -17), 'toggle');
+  eq(P.resolveToolSwipe(0, 24), null);
+  eq(P.resolveToolSwipe(23.9, 0), null);
+  eq(P.resolveToolSwipe(-23.9, 0), null);
+  eq(P.resolveToolSwipe(0, 80), null);
+  eq(P.resolveToolSwipe(10, -100), null);
+  eq(P.resolveToolSwipe(30, -30), null);
+  eq(P.resolveToolSwipe(40, 30), null);
+  eq(P.resolveToolSwipe(42, 30), 'toggle');
+  eq(P.resolveToolSwipe(-42, -30), 'toggle');
+  eq(P.resolveToolSwipe(24, -17), 'toggle');
+  eq(P.resolveToolSwipe(24, 18), null);
+  eq([P.resolveToolSwipe(NaN, 0), P.resolveToolSwipe(100, Infinity), P.resolveToolSwipe(undefined, 0), P.resolveToolSwipe('x', 0)], [null, null, null, null]);
+  eq(P.toolSwipeCooldownActive(1000, 800), true);
+  eq(P.toolSwipeCooldownActive(800, 800), true);
+  eq(P.toolSwipeCooldownActive(1099, 800), true);
+  eq(P.toolSwipeCooldownActive(1100, 800), false);
+  eq(P.toolSwipeCooldownActive(9000, 800), false);
+  eq(P.toolSwipeCooldownActive(799, 800), false);
+  eq([P.toolSwipeCooldownActive(1000, NaN), P.toolSwipeCooldownActive(NaN, 800), P.toolSwipeCooldownActive(1000, undefined)], [false, false, false]);
+
+  /* ---------- 0.6.0 手指点击反复切换 / 单击·双击 / 清空按钮设置：PURE 纯函数 ---------- */
+  eq(P.TOOL_TOUCH_DOUBLE_DELAY_MS, 290);
+  eq(P.TOUCH_CLICK_RECORD_MS, 1000);
+  eq(P.HW_SETTINGS_DEFAULTS, { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 });
+  const HW_DEF = { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 };
+  eq(P.normalizeHwSettings(null), HW_DEF);
+  eq(P.normalizeHwSettings(undefined), HW_DEF);
+  eq(P.normalizeHwSettings('x'), HW_DEF);
+  eq(P.normalizeHwSettings({}), HW_DEF);
+  eq(P.normalizeHwSettings({ fingerClickToggle: 'no', touchTrigger: 'weird', showClearButton: 1 }), HW_DEF);
+  eq(P.normalizeHwSettings({ fingerClickToggle: false, touchTrigger: 'double', showClearButton: true }), { fingerClickToggle: false, touchTrigger: 'double', showClearButton: true, defaultPenWidth: 8 });
+  eq(P.normalizeHwSettings({ fingerClickToggle: 0, touchTrigger: 'DOUBLE', showClearButton: 'true' }), HW_DEF);
+  eq(P.isToolTouchPointer('touch'), true);
+  eq([P.isToolTouchPointer('pen'), P.isToolTouchPointer('mouse'), P.isToolTouchPointer(undefined), P.isToolTouchPointer(null), P.isToolTouchPointer('')], [false, false, false, false, false]);
+  eq(P.toolToggleNext('pen'), 'erase');
+  eq(P.toolToggleNext('erase'), 'pen');
+  eq(P.toolToggleNext('x'), 'erase');
+  eq(P.toolToggleNext(undefined), 'erase');
+  eq([P.toolTouchWindowOpen({ at: 1000 }, 1000), P.toolTouchWindowOpen({ at: 1000 }, 1100), P.toolTouchWindowOpen({ at: 1000 }, 1289)], [true, true, true]);
+  eq([P.toolTouchWindowOpen({ at: 1000 }, 1290), P.toolTouchWindowOpen({ at: 1000 }, 999), P.toolTouchWindowOpen({ at: 1000 }, 5000)], [false, false, false]);
+  eq([P.toolTouchWindowOpen(null, 1000), P.toolTouchWindowOpen({}, 1000), P.toolTouchWindowOpen({ at: NaN }, 1000), P.toolTouchWindowOpen({ at: 1000 }, NaN), P.toolTouchWindowOpen('x', 1000)], [false, false, false, false, false]);
+  eq(P.planToolButtonClick({ settings: HW_DEF, touch: false, target: 'erase', pending: null, now: 1000 }), { action: 'select', target: 'erase', pending: null });
+  eq(P.planToolButtonClick({ settings: HW_DEF, touch: true, target: 'weird', pending: null, now: 1000 }), { action: 'toggle', target: 'pen', pending: null });
+  eq(P.planToolButtonClick({ settings: HW_DEF, touch: true, target: 'erase', pending: null, now: 1000 }), { action: 'toggle', target: 'erase', pending: null });
+  eq(P.planToolButtonClick({ settings: { fingerClickToggle: false, touchTrigger: 'double' }, touch: true, target: 'erase', pending: { target: 'pen', at: 990 }, now: 1000 }), { action: 'select', target: 'erase', pending: null });
+  eq(P.planToolButtonClick({ settings: { fingerClickToggle: true, touchTrigger: 'double' }, touch: true, target: 'erase', pending: null, now: 1000 }), { action: 'pending', target: 'erase', pending: { target: 'erase', at: 1000 } });
+  eq(P.planToolButtonClick({ settings: { fingerClickToggle: true, touchTrigger: 'double' }, touch: true, target: 'erase', pending: { target: 'pen', at: 1000 }, now: 1100 }), { action: 'toggle', target: 'erase', pending: null });
+  eq(P.planToolButtonClick({ settings: { fingerClickToggle: true, touchTrigger: 'double' }, touch: true, target: 'erase', pending: { target: 'pen', at: 1000 }, now: 1290 }), { action: 'pending', target: 'erase', pending: { target: 'erase', at: 1290 } });
+  eq(P.planToolButtonClick({ settings: { fingerClickToggle: true, touchTrigger: 'double' }, touch: true, target: 'pen', pending: null, now: NaN }), { action: 'pending', target: 'pen', pending: { target: 'pen', at: 0 } });
+  const hwDefs = P.hwSettingDefinitions(null);
+  eq(hwDefs.length, 4);
+  eq(hwDefs.map((d) => d.key), ['fingerClickToggle', 'touchTrigger', 'showClearButton', 'defaultPenWidth']);
+  eq(hwDefs.map((d) => d.type), ['toggle', 'dropdown', 'toggle', 'slider']);
+  eq(hwDefs.map((d) => d.value), [true, 'single', false, 8]);
+  eq(hwDefs[1].options, [{ value: 'single', label: '单击' }, { value: 'double', label: '双击' }]);
+  ok(hwDefs[0].name.indexOf('手指点击反复切换') >= 0 && hwDefs[1].name.indexOf('手指触发方式') >= 0 && hwDefs[2].name.indexOf('显示清空按钮') >= 0 && hwDefs[3].name.indexOf('默认笔尖粗细') >= 0, 'setting names');
+  eq([hwDefs[0].desc.length > 10, hwDefs[1].desc.length > 10, hwDefs[2].desc.length > 10, hwDefs[3].desc.length > 10], [true, true, true, true]);
+  eq([hwDefs[3].min, hwDefs[3].max, hwDefs[3].step], [2, 24, 1]);
+  eq(P.hwSettingDefinitions({ fingerClickToggle: false, touchTrigger: 'double', showClearButton: true }).map((d) => d.value), [false, 'double', true, 8]);
+  eq(P.hwSettingDefinitions({ defaultPenWidth: 14 }).map((d) => d.value), [true, 'single', false, 14]);
+  eq(P.hwSettingDefinitions({ defaultPenWidth: 99 })[3].value, 24);
+  eq(P.hwSettingDefinitions({ defaultPenWidth: 1 })[3].value, 2);
+  eq(P.hwSettingDefinitions({ defaultPenWidth: 'bad' })[3].value, 8);
+
+  /* ---------- 0.7.0 默认笔尖粗细设置：PURE 纯函数 ---------- */
+  eq(P.normalizeHwSettings({ defaultPenWidth: 2 }).defaultPenWidth, 2);
+  eq(P.normalizeHwSettings({ defaultPenWidth: 24 }).defaultPenWidth, 24);
+  eq(P.normalizeHwSettings({ defaultPenWidth: 14 }).defaultPenWidth, 14);
+  eq(P.normalizeHwSettings({ defaultPenWidth: '12' }).defaultPenWidth, 12);
+  eq(P.normalizeHwSettings({ defaultPenWidth: '14.4' }).defaultPenWidth, 14);
+  eq(P.normalizeHwSettings({ defaultPenWidth: 8.6 }).defaultPenWidth, 9);
+  eq(P.normalizeHwSettings({ defaultPenWidth: 1 }).defaultPenWidth, 2);
+  eq(P.normalizeHwSettings({ defaultPenWidth: 0 }).defaultPenWidth, 2);
+  eq(P.normalizeHwSettings({ defaultPenWidth: -5 }).defaultPenWidth, 2);
+  eq(P.normalizeHwSettings({ defaultPenWidth: 25 }).defaultPenWidth, 24);
+  eq(P.normalizeHwSettings({ defaultPenWidth: 99 }).defaultPenWidth, 24);
+  eq(P.normalizeHwSettings({ defaultPenWidth: 'abc' }).defaultPenWidth, 8);
+  eq(P.normalizeHwSettings({ defaultPenWidth: NaN }).defaultPenWidth, 8);
+  eq(P.normalizeHwSettings({ defaultPenWidth: Infinity }).defaultPenWidth, 8);
+  eq(P.normalizeHwSettings({ defaultPenWidth: -Infinity }).defaultPenWidth, 8);
+  eq(P.normalizeHwSettings({ defaultPenWidth: undefined }).defaultPenWidth, 8);
+  eq(P.normalizeHwSettings({ defaultPenWidth: null }).defaultPenWidth, 8);
+  eq(P.normalizeHwSettings({ defaultPenWidth: '' }).defaultPenWidth, 8);
+  eq(P.normalizeHwSettings({ defaultPenWidth: true }).defaultPenWidth, 8);
+  eq(P.normalizeHwSettings({ defaultPenWidth: {} }).defaultPenWidth, 8);
+  eq(P.normalizeHwSettings({ defaultPenWidth: [] }).defaultPenWidth, 2);
+  eq(P.normalizeHwSettings({ defaultPenWidth: 20, fingerClickToggle: false, touchTrigger: 'double', showClearButton: true }), { fingerClickToggle: false, touchTrigger: 'double', showClearButton: true, defaultPenWidth: 20 });
+  eq(P.normalizeHwSettings({ defaultPenWidth: 20 }), { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 20 });
+  eq(P.sanitizePenWidth(undefined, 14), 14);
+  eq([P.PEN_WIDTH, P.PEN_WIDTH_MIN, P.PEN_WIDTH_MAX], [8, 2, 24]);
+
+  /* ---------- 0.6.1 手指 pointerup 点击：PURE 纯函数 ---------- */
+  eq([P.TOUCH_TAP_SLOP, P.TOUCH_CLICK_GUARD_MS], [12, 600]);
+  const tapRec = { startX: 100, startY: 100 };
+  eq([P.isToolTouchTap(tapRec, 100, 100), P.isToolTouchTap(tapRec, 112, 100), P.isToolTouchTap(tapRec, 100, 88), P.isToolTouchTap(tapRec, 108.4, 108.4)], [true, true, true, true]);
+  eq([P.isToolTouchTap(tapRec, 112.1, 100), P.isToolTouchTap(tapRec, 100, 112.1), P.isToolTouchTap(tapRec, 109, 109), P.isToolTouchTap(tapRec, 300, 100)], [false, false, false, false]);
+  eq([P.isToolTouchTap(null, 100, 100), P.isToolTouchTap({}, 100, 100), P.isToolTouchTap({ startX: NaN, startY: 0 }, 0, 0), P.isToolTouchTap(tapRec, NaN, 100), P.isToolTouchTap(tapRec, undefined, 100)], [false, false, false, false, false]);
+  const btnA = { id: 'a' };
+  const btnB = { id: 'b' };
+  eq([P.toolTouchClickGuardActive({ button: btnA, at: 1000 }, 1000, btnA), P.toolTouchClickGuardActive({ button: btnA, at: 1000 }, 1500, btnA), P.toolTouchClickGuardActive({ button: btnA, at: 1000 }, 1600, btnA)], [true, true, true]);
+  eq([P.toolTouchClickGuardActive({ button: btnA, at: 1000 }, 1601, btnA), P.toolTouchClickGuardActive({ button: btnA, at: 1000 }, 999, btnA)], [false, false]);
+  eq([P.toolTouchClickGuardActive({ button: btnA, at: 1000 }, 1050, btnB), P.toolTouchClickGuardActive({ button: btnA, at: 1000 }, 1050, null)], [false, false]);
+  eq([P.toolTouchClickGuardActive(null, 1000, btnA), P.toolTouchClickGuardActive({}, 1000, btnA), P.toolTouchClickGuardActive({ button: btnA, at: NaN }, 1000, btnA), P.toolTouchClickGuardActive({ button: btnA, at: 1000 }, NaN, btnA)], [false, false, false, false]);
 
   /* ---------- 几何与高度 ---------- */
   eq(P.clampExtraHeight(-5), 0);
@@ -1802,10 +1919,14 @@ async function run() {
       await plugin.onload();
 
       // 1) onload 装配：命令、register 清理、watcher、监听与捕获
-      eq(cmds.length, 1);
+      eq(cmds.length, 2);
       eq(cmds[0].id, 'rescan-handwriting');
       ok(cmds[0].name.indexOf('重新扫描截图手写') >= 0, 'command label');
       eq(typeof cmds[0].callback, 'function');
+      eq(cmds[1].id, 'open-handwriting-settings');
+      ok(cmds[1].name.indexOf('打开手写设置') >= 0, 'settings command label');
+      eq(typeof cmds[1].callback, 'function');
+      eq(plugin.getHwSettings(), { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 });
       eq(registered.length, 1);
       ok(!!lastObs && lastObs.observed && lastObs.observed.target === doc.body, 'MutationObserver observes document.body');
       eq(lastObs.observed.opts, { childList: true, subtree: true });
@@ -3187,8 +3308,1329 @@ async function run() {
       eq(saved2.length, 2);
       eq(saved2[1].extraHeight, 280);
       compDrag.destroy();
+
+      // 12) 0.5.1：笔在「画笔 / 擦除」按钮上横向滑动，任意方向都切换工具（方向无关）
+      const compSwipe = new C.__internals.HandwritingComponent({ store: null }, null, '手写批注/swipe.json', '课程笔记/P03 2-1 仪表与阀门.md');
+      compSwipe.ready = true;
+      compSwipe.imageHeight = 1000;
+      compSwipe.extraHeight = 0;
+      compSwipe.stageWidth = 1000;
+      compSwipe.canvasEl._rect = { left: 0, top: 0, width: 1000, height: 1000 };
+      const btnTarget = (b) => ({ closest: (sel) => (String(sel).indexOf('button') >= 0 ? b : null) });
+      const outsideTarget = { closest: () => null };
+      const swipeEv = (type, btn, pointerId, x, y, timeStamp, extra) => mkEvt(btn ? btnTarget(btn) : outsideTarget, Object.assign({
+        type: type, pointerType: 'pen', pointerId: pointerId, button: 0, clientX: x, clientY: y, timeStamp: timeStamp
+      }, extra || {}));
+      const clickBtn = (btn, timeStamp) => {
+        const ev = mkEvt(btnTarget(btn), { type: 'click', timeStamp: timeStamp });
+        compSwipe.el.fire('click', ev);
+        return ev;
+      };
+      eq(compSwipe.btnPen.getAttribute('data-tool'), 'pen', 'swipe: pen button has data-tool pen');
+      eq(compSwipe.btnErase.getAttribute('data-tool'), 'erase', 'swipe: erase button has data-tool erase');
+      eq(compSwipe.btnClear.getAttribute('data-action'), 'clear', 'swipe: clear button is not a tool button');
+      eq(compSwipe._toolSwipeButtonFromEvent({ target: compSwipe.btnPen }, null), compSwipe.btnPen, 'swipe: button detected from event target');
+      eq(compSwipe._toolSwipeButtonFromEvent({ target: null }, compSwipe.btnErase), compSwipe.btnErase, 'swipe: button detected from button arg');
+      eq([compSwipe._toolSwipeButtonFromEvent({ target: null }, compSwipe.btnClear), compSwipe._toolSwipeButtonFromEvent({}, null)], [null, null], 'swipe: other buttons are not swipe handles');
+
+      // 12a) 画笔按钮上向右滑 -> 擦除；提示指向目标工具、指针捕获、状态清理、不产生笔迹
+      eq([compSwipe.tool, compSwipe.destroyed, compSwipe.strokes.length, compSwipe.history.length], ['pen', false, 0, 0], 'swipe: initial state');
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnPen, 101, 100, 20, 1000));
+      ok(!!compSwipe._toolSwipe, 'swipe: pen pointerdown on pen button starts swipe');
+      eq([compSwipe._toolSwipe.pointerId, compSwipe._toolSwipe.startX, compSwipe._toolSwipe.startY, compSwipe._toolSwipe.hint], [101, 100, 20, null], 'swipe: gesture state initialized');
+      eq(compSwipe.el.classList.contains('sn-hw-swiping'), true, 'swipe: toolbar swiping class added');
+      ok(compSwipe.btnPen._captured.indexOf(101) >= 0, 'swipe: pointer captured on start button');
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 101, 140, 22, 1010));
+      eq(compSwipe.btnErase.classList.contains('sn-hw-swipe-hint'), true, 'swipe: erase button hinted while sliding from pen');
+      eq(compSwipe._toolSwipe.hint, 'erase', 'swipe: hint names the opposite tool');
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 999, -500, 22, 1015));
+      eq([compSwipe._toolSwipe.lastX, compSwipe._toolSwipe.lastY], [140, 22], 'swipe: move from another pointer ignored');
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 101, 160, 24, 1030));
+      eq(compSwipe.tool, 'erase', 'swipe: right swipe on pen button switches to erase');
+      eq(compSwipe.el.classList.contains('sn-hw-erasing'), true, 'swipe: erasing class set after switch');
+      eq(compSwipe._toolSwipe, null, 'swipe: gesture state cleared after pointerup');
+      eq(compSwipe.el.classList.contains('sn-hw-swiping'), false, 'swipe: swiping class removed after pointerup');
+      eq(compSwipe.btnErase.classList.contains('sn-hw-swipe-hint'), false, 'swipe: hint class removed after pointerup');
+      ok(compSwipe.btnPen._released.indexOf(101) >= 0, 'swipe: pointer capture released after pointerup');
+      eq(compSwipe.canvasEl._captured.indexOf(101), -1, 'swipe: canvas never captures swipe pointer');
+      eq([compSwipe.strokes.length, compSwipe.history.length, compSwipe._currentStroke, compSwipe._activePointerId, compSwipe._pan], [0, 0, null, null, null], 'swipe: no stroke, history, pan or active pointer created');
+      eq(compSwipe._toolSwipeSwitchAt, 1030, 'swipe: switch timestamp recorded');
+      eq(compSwipe._toolSwipeClickGuardAt, 1030, 'swipe: click guard timestamp recorded');
+
+      // 12b) 滑动后的点击守卫：300ms 内点工具栏按钮不切换工具
+      const clickGuarded = clickBtn(compSwipe.btnPen, 1100);
+      eq([clickGuarded.prevented, clickGuarded.stopped], [1, 1], 'swipe: guarded toolbar click still swallows event');
+      eq(compSwipe.tool, 'erase', 'swipe: click on pen button within 300ms is ignored');
+
+      // 12c) 冷却期内继续滑动：提示仍显示目标工具但不切换，点击守卫照常刷新
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnErase, 102, 300, 20, 1200));
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 102, 220, 20, 1210));
+      eq(compSwipe.btnPen.classList.contains('sn-hw-swipe-hint'), true, 'swipe: pen button hinted while sliding from erase');
+      eq(compSwipe.btnErase.classList.contains('sn-hw-swipe-hint'), false, 'swipe: previous hint replaced');
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 102, 200, 20, 1230));
+      eq([compSwipe.tool, compSwipe._toolSwipe, compSwipe.btnPen.classList.contains('sn-hw-swipe-hint'), compSwipe.btnErase.classList.contains('sn-hw-swipe-hint'), compSwipe.el.classList.contains('sn-hw-swiping')], ['erase', null, false, false, false], 'swipe: toggle within cooldown does not switch');
+      eq([compSwipe._toolSwipeSwitchAt, compSwipe._toolSwipeClickGuardAt], [1030, 1230], 'swipe: throttled swipe updates only click guard timestamp');
+      const clickAfterThrottled = clickBtn(compSwipe.btnPen, 1260);
+      eq([clickAfterThrottled.prevented, clickAfterThrottled.stopped, compSwipe.tool], [1, 1, 'erase'], 'swipe: click right after throttled swipe is still guarded');
+
+      // 12c-2) 关键验收：与上一次同方向滑动也能再次切换（擦除 -> 画笔）
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnPen, 103, 300, 20, 1700));
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 103, 360, 20, 1710));
+      eq(compSwipe.btnPen.classList.contains('sn-hw-swipe-hint'), true, 'swipe: same-direction repeat hints pen while erasing');
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 103, 360, 20, 1730));
+      eq([compSwipe.tool, compSwipe._toolSwipe, compSwipe._toolSwipeSwitchAt, compSwipe._toolSwipeClickGuardAt], ['pen', null, 1730, 1730], 'swipe: same-direction swipe after cooldown toggles back to pen');
+      eq(compSwipe.el.classList.contains('sn-hw-erasing'), false, 'swipe: erasing class cleared when back to pen');
+
+      // 12d) 方向无关：同一方向可往返切换，落笔按钮与方向都不决定结果
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnPen, 104, 300, 20, 2100));
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 104, 210, 20, 2110));
+      eq(compSwipe.btnErase.classList.contains('sn-hw-swipe-hint'), true, 'swipe: erase button hinted while sliding left from pen');
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 104, 200, 20, 2130));
+      eq([compSwipe.tool, compSwipe._toolSwipeSwitchAt], ['erase', 2130], 'swipe: left swipe on pen button also switches to erase');
+      eq(clickBtn(compSwipe.btnPen, 2200).stopped, 1, 'swipe: click guarded after swipe');
+      eq(compSwipe.tool, 'erase', 'swipe: click on pen button right after swipe is ignored');
+
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnErase, 105, 200, 20, 2500));
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 105, 290, 20, 2510));
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 105, 295, 20, 2530));
+      eq([compSwipe.tool, compSwipe._toolSwipeSwitchAt], ['pen', 2530], 'swipe: right swipe while erasing toggles back to pen');
+      eq(compSwipe.el.classList.contains('sn-hw-erasing'), false, 'swipe: erasing class cleared after toggling from erase button');
+
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnErase, 106, 200, 20, 2900));
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 106, 290, 20, 2910));
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 106, 295, 20, 2930));
+      eq([compSwipe.tool, compSwipe._toolSwipeSwitchAt], ['erase', 2930], 'swipe: right swipe on erase button starting from pen switches to erase');
+
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnErase, 107, 300, 20, 3300));
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 107, 215, 20, 3310));
+      eq(compSwipe.btnPen.classList.contains('sn-hw-swipe-hint'), true, 'swipe: pen button hinted while sliding left from erase');
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 107, 200, 20, 3330));
+      eq([compSwipe.tool, compSwipe._toolSwipe, compSwipe._toolSwipeSwitchAt], ['pen', null, 3330], 'swipe: left swipe on erase button toggles back to pen');
+
+      // 12e) 垂直滑动不切换也不吞掉随后点击；过短横滑同理
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnErase, 108, 200, 20, 3700));
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 108, 204, 100, 3710));
+      eq([compSwipe.btnErase.classList.contains('sn-hw-swipe-hint'), compSwipe.btnPen.classList.contains('sn-hw-swipe-hint')], [false, false], 'swipe: no hint for vertical move');
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 108, 205, 105, 3730));
+      eq([compSwipe.tool, compSwipe._toolSwipe, Number.isNaN(compSwipe._toolSwipeClickGuardAt)], ['pen', null, true], 'swipe: vertical gesture neither switches nor guards click');
+      eq(clickBtn(compSwipe.btnErase, 3750).prevented, 1, 'swipe: normal toolbar click still handled after vertical gesture');
+      eq(compSwipe.tool, 'erase', 'swipe: normal click switches tool after vertical gesture');
+
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnPen, 109, 300, 20, 4100));
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 109, 285, 20, 4110));
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 109, 284, 20, 4130));
+      eq([compSwipe.tool, compSwipe._toolSwipe, Number.isNaN(compSwipe._toolSwipeClickGuardAt)], ['erase', null, true], 'swipe: short horizontal movement below threshold is ignored');
+      eq(clickBtn(compSwipe.btnPen, 4150).prevented, 1, 'swipe: short swipe keeps normal click');
+      eq(compSwipe.tool, 'pen', 'swipe: click switches tool after short swipe');
+
+      // 12f) 手指 / 鼠标按下不进入滑动；其它按钮不是滑动把手
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnErase, 110, 100, 20, 4500, { pointerType: 'touch' }));
+      eq(compSwipe._toolSwipe, null, 'swipe: touch pointerdown does not start swipe');
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 110, 170, 20, 4510, { pointerType: 'touch' }));
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 110, 180, 20, 4530, { pointerType: 'touch' }));
+      eq([compSwipe.tool, compSwipe._toolSwipe], ['pen', null], 'swipe: touch drag never switches tool');
+      eq(clickBtn(compSwipe.btnErase, 4550).prevented, 1, 'swipe: touch drag leaves normal click working');
+      eq(compSwipe.tool, 'erase', 'swipe: click after touch drag switches tool');
+
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnPen, 111, 100, 20, 4900, { pointerType: 'mouse' }));
+      eq(compSwipe._toolSwipe, null, 'swipe: mouse pointerdown does not start swipe');
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 111, 170, 20, 4910, { pointerType: 'mouse' }));
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 111, 180, 20, 4930, { pointerType: 'mouse' }));
+      eq([compSwipe.tool, compSwipe._toolSwipe], ['erase', null], 'swipe: mouse drag never switches tool');
+      eq(clickBtn(compSwipe.btnPen, 4950).prevented, 1, 'swipe: mouse drag leaves normal click working');
+      eq(compSwipe.tool, 'pen', 'swipe: click after mouse drag switches tool');
+
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnClear, 112, 100, 20, 5300));
+      eq(compSwipe._toolSwipe, null, 'swipe: pen down on clear button does not start swipe');
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 112, 180, 20, 5310));
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 112, 180, 20, 5330));
+      eq([compSwipe.tool, compSwipe._toolSwipe, compSwipe.strokes.length], ['pen', null, 0], 'swipe: swipe on clear button never switches tool or clears strokes');
+
+      // 12g) pointercancel / lostpointercapture 中止滑动：不切换、不留点击守卫、样式清干净
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnPen, 113, 100, 20, 5700));
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 113, 160, 20, 5710));
+      eq([compSwipe.el.classList.contains('sn-hw-swiping'), compSwipe.btnErase.classList.contains('sn-hw-swipe-hint')], [true, true], 'swipe: active swipe has swiping class and hint');
+      compSwipe.el.fire('pointercancel', swipeEv('pointercancel', null, 113, 180, 20, 5720));
+      eq([compSwipe.tool, compSwipe._toolSwipe, compSwipe.el.classList.contains('sn-hw-swiping'), compSwipe.btnErase.classList.contains('sn-hw-swipe-hint')], ['pen', null, false, false], 'swipe: pointercancel aborts swipe without switching');
+      eq(Number.isNaN(compSwipe._toolSwipeClickGuardAt), true, 'swipe: cancelled swipe sets no click guard');
+      ok(compSwipe.btnPen._released.indexOf(113) >= 0 && compSwipe.btnErase._released.indexOf(113) === -1, 'swipe: cancelled swipe releases capture on start button');
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 113, 180, 20, 5730));
+      eq(compSwipe.tool, 'pen', 'swipe: pointerup after cancel is ignored');
+
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnPen, 114, 100, 20, 6000));
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 114, 160, 20, 6010));
+      compSwipe.el.fire('lostpointercapture', swipeEv('lostpointercapture', null, 114, 160, 20, 6020));
+      eq([compSwipe.tool, compSwipe._toolSwipe, compSwipe.el.classList.contains('sn-hw-swiping'), compSwipe.btnErase.classList.contains('sn-hw-swipe-hint')], ['pen', null, false, false], 'swipe: lostpointercapture aborts swipe cleanly');
+
+      // 12h) destroy 清掉进行中的滑动状态与样式
+      compSwipe.el.fire('pointerdown', swipeEv('pointerdown', compSwipe.btnPen, 115, 100, 20, 6400));
+      compSwipe.el.fire('pointermove', swipeEv('pointermove', null, 115, 180, 20, 6410));
+      ok(!!compSwipe._toolSwipe && compSwipe.el.classList.contains('sn-hw-swiping'), 'swipe: gesture active before destroy');
+      eq(compSwipe.btnErase.classList.contains('sn-hw-swipe-hint'), true, 'swipe: hint shown before destroy');
+      compSwipe.destroy();
+      ok(compSwipe.destroyed, 'swipe: component destroyed');
+      eq([compSwipe.tool, compSwipe._toolSwipe, compSwipe.el.classList.contains('sn-hw-swiping'), compSwipe.btnErase.classList.contains('sn-hw-swipe-hint'), Number.isNaN(compSwipe._toolSwipeClickGuardAt), Number.isNaN(compSwipe._toolSwipeSwitchAt)], ['pen', null, false, false, true, true], 'swipe: destroy clears swipe state and classes');
+      compSwipe.el.fire('pointerup', swipeEv('pointerup', null, 115, 180, 20, 6420));
+      eq([compSwipe.tool, compSwipe._toolSwipe], ['pen', null], 'swipe: events after destroy are ignored');
+
+      // 13) 0.6.0：手指点击「画笔 / 擦除」按钮反复切换（默认开启、默认单击）
+      const mkHw = (pluginArg) => {
+        const c = new C.__internals.HandwritingComponent(
+          pluginArg || { store: null },
+          null,
+          '手写批注/touch.json',
+          '课程笔记/P03 2-1 仪表与阀门.md'
+        );
+        c.ready = true;
+        c.imageHeight = 1000;
+        c.extraHeight = 0;
+        c.stageWidth = 1000;
+        c.canvasEl._rect = { left: 0, top: 0, width: 1000, height: 1000 };
+        return c;
+      };
+      const fireClick = (c, btn, ts, extra) => {
+        const ev = mkEvt(btnTarget(btn), Object.assign({ type: 'click', timeStamp: ts }, extra || {}));
+        c.el.fire('click', ev);
+        return ev;
+      };
+      const fireDown = (c, btn, ts, pt) => {
+        const ev = mkEvt(btnTarget(btn), { type: 'pointerdown', pointerType: pt, pointerId: 1, timeStamp: ts });
+        c.el.fire('pointerdown', ev);
+        return ev;
+      };
+      const fireToolClick = (c, btn, ts, pt) => fireClick(c, btn, ts, { pointerType: pt });
+
+      // 13a) 默认设置、默认工具、清空按钮默认隐藏且不影响其它工具栏按钮
+      const compTouch = mkHw(null);
+      eq(compTouch.tool, 'pen', 'touch toggle: default tool is pen');
+      eq(compTouch._hwSettings, { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'touch toggle: default hw settings');
+      eq(compTouch._pendingToolClick, null, 'touch toggle: no pending click initially');
+      eq([compTouch._pendingToolClickTimer, compTouch._touchButtonDown], [0, null], 'touch toggle: no timer or touch record initially');
+      const toolbar = compTouch.btnClear.parentNode;
+      ok(
+        !!toolbar &&
+          toolbar.children.indexOf(compTouch.btnPen) >= 0 &&
+          toolbar.children.indexOf(compTouch.btnErase) >= 0 &&
+          toolbar.children.indexOf(compTouch.btnUndo) >= 0 &&
+          toolbar.children.indexOf(compTouch.btnClear) >= 0,
+        'touch toggle: toolbar keeps pen/erase/undo/clear buttons'
+      );
+      eq([compTouch.btnClear.style.display, compTouch.btnClear.classList.contains('sn-hw-clear-hidden')], ['none', true], 'touch toggle: clear button hidden by default');
+      eq([compTouch.btnPen.style.display, compTouch.btnErase.style.display, compTouch.btnUndo.style.display], [undefined, undefined, undefined], 'touch toggle: hiding clear button leaves other buttons untouched');
+
+      // 13b) 单击反复切换：同一按钮位置来回切
+      const evFirstToggle = fireClick(compTouch, compTouch.btnPen, 1000);
+      eq([compTouch.tool, compTouch.el.classList.contains('sn-hw-erasing')], ['erase', true], 'touch toggle: tapping pen button while pen toggles to erase');
+      eq([evFirstToggle.prevented, evFirstToggle.stopped], [1, 1], 'touch toggle: click event is consumed');
+      fireClick(compTouch, compTouch.btnPen, 1300);
+      eq(compTouch.tool, 'pen', 'touch toggle: tapping same pen button again toggles back to pen');
+      eq(compTouch.el.classList.contains('sn-hw-erasing'), false, 'touch toggle: erasing class cleared after toggling back');
+      fireClick(compTouch, compTouch.btnErase, 1700);
+      eq(compTouch.tool, 'erase', 'touch toggle: tapping erase button while pen toggles to erase');
+      fireClick(compTouch, compTouch.btnErase, 2100);
+      eq(compTouch.tool, 'pen', 'touch toggle: tapping same erase button again toggles back to pen');
+      eq([compTouch.strokes.length, compTouch.history.length, compTouch._pendingToolClick, compTouch._pendingToolClickTimer, compTouch._touchButtonDown], [0, 0, null, 0, null], 'touch toggle: toggling leaves no strokes/history/pending state');
+
+      // 13c) 无 pointerType 的 click 用 touch pointerdown 记录兜底
+      fireDown(compTouch, compTouch.btnPen, 3000, 'touch');
+      ok(compTouch._touchButtonDown && compTouch._touchButtonDown.button === compTouch.btnPen, 'touch toggle: touch pointerdown on pen button records target');
+      fireClick(compTouch, compTouch.btnPen, 3100, { pointerType: undefined });
+      eq([compTouch.tool, compTouch._touchButtonDown], ['erase', null], 'touch toggle: click without pointerType falls back to touch record');
+      compTouch._setTool('erase');
+      fireDown(compTouch, compTouch.btnErase, 6000, 'touch');
+      fireClick(compTouch, compTouch.btnErase, 7100, { pointerType: undefined });
+      eq(compTouch.tool, 'erase', 'touch toggle: touch record older than 1s is not treated as touch click');
+      fireDown(compTouch, compTouch.btnPen, 8000, 'touch');
+      fireClick(compTouch, compTouch.btnErase, 8100, { pointerType: undefined });
+      eq(compTouch.tool, 'erase', 'touch toggle: touch record on another button does not toggle via erase button');
+      compTouch._setTool('pen');
+      fireDown(compTouch, compTouch.btnPen, 9000, 'mouse');
+      eq(compTouch._touchButtonDown, null, 'touch toggle: mouse pointerdown clears touch record');
+      fireClick(compTouch, compTouch.btnPen, 9100, { pointerType: undefined });
+      eq(compTouch.tool, 'pen', 'touch toggle: click after mouse pointerdown does not toggle');
+      fireDown(compTouch, compTouch.btnPen, 9400, 'pen');
+      eq(compTouch._touchButtonDown, null, 'touch toggle: pen pointerdown clears touch record');
+      fireClick(compTouch, compTouch.btnPen, 9500, { pointerType: undefined });
+      eq(compTouch.tool, 'pen', 'touch toggle: click after pen pointerdown does not toggle');
+
+      // 13d) 笔 / 鼠标点击保持原行为：点哪个按钮选哪个工具，不反复切换
+      compTouch._setTool('pen');
+      fireToolClick(compTouch, compTouch.btnPen, 10000, 'pen');
+      eq(compTouch.tool, 'pen', 'touch toggle: pen click on pen button keeps pen');
+      fireToolClick(compTouch, compTouch.btnErase, 10100, 'pen');
+      eq(compTouch.tool, 'erase', 'touch toggle: pen click on erase button selects erase');
+      fireToolClick(compTouch, compTouch.btnErase, 10200, 'pen');
+      eq(compTouch.tool, 'erase', 'touch toggle: repeated pen click on erase button selects erase');
+      fireToolClick(compTouch, compTouch.btnPen, 10300, 'mouse');
+      eq(compTouch.tool, 'pen', 'touch toggle: mouse click on pen button selects pen');
+      fireToolClick(compTouch, compTouch.btnErase, 10400, 'mouse');
+      eq(compTouch.tool, 'erase', 'touch toggle: mouse click on erase button selects erase');
+      fireToolClick(compTouch, compTouch.btnErase, 10500, 'mouse');
+      eq(compTouch.tool, 'erase', 'touch toggle: repeated mouse click on erase button selects erase');
+
+      // 13e) 关闭开关后恢复原行为，重新开启后恢复反复切换
+      compTouch.applyHwSettings({ fingerClickToggle: false });
+      eq(compTouch._hwSettings, { fingerClickToggle: false, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'touch toggle: disable switch normalizes settings');
+      compTouch._setTool('pen');
+      fireToolClick(compTouch, compTouch.btnPen, 11000, 'touch');
+      eq(compTouch.tool, 'pen', 'touch toggle: disabled switch keeps pen when tapping pen button');
+      fireToolClick(compTouch, compTouch.btnPen, 11100, 'touch');
+      eq(compTouch.tool, 'pen', 'touch toggle: disabled switch never toggles on repeated pen taps');
+      fireToolClick(compTouch, compTouch.btnErase, 11200, 'touch');
+      eq(compTouch.tool, 'erase', 'touch toggle: disabled switch selects erase button');
+      fireToolClick(compTouch, compTouch.btnErase, 11300, 'touch');
+      eq(compTouch.tool, 'erase', 'touch toggle: disabled switch keeps erase on repeated erase taps');
+      fireToolClick(compTouch, compTouch.btnPen, 11400, 'touch');
+      eq(compTouch.tool, 'pen', 'touch toggle: disabled switch selects pen button');
+      compTouch.applyHwSettings({ fingerClickToggle: true });
+      fireToolClick(compTouch, compTouch.btnPen, 11500, 'touch');
+      eq(compTouch.tool, 'erase', 'touch toggle: re-enabled switch toggles again');
+      fireToolClick(compTouch, compTouch.btnPen, 11600, 'touch');
+      eq(compTouch.tool, 'pen', 'touch toggle: re-enabled switch toggles back');
+      compTouch.applyHwSettings({});
+      eq(compTouch._hwSettings, { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'touch toggle: empty settings fall back to defaults');
+
+      // 13f) 清空按钮显示切换实时生效，不移动其它按钮
+      compTouch.applyHwSettings({ showClearButton: true });
+      eq([compTouch.btnClear.style.display, compTouch.btnClear.classList.contains('sn-hw-clear-hidden')], ['', false], 'touch toggle: showClearButton reveals clear button in real time');
+      compTouch.applyHwSettings({ showClearButton: false });
+      eq([compTouch.btnClear.style.display, compTouch.btnClear.classList.contains('sn-hw-clear-hidden')], ['none', true], 'touch toggle: hiding clear button hides it in real time');
+      eq(
+        [
+          compTouch.btnClear.parentNode === toolbar,
+          toolbar.children.indexOf(compTouch.btnClear) >= 0,
+          toolbar.children.indexOf(compTouch.btnUndo) >= 0,
+          toolbar.children.indexOf(compTouch.btnPen) >= 0,
+          toolbar.children.indexOf(compTouch.btnErase) >= 0
+        ],
+        [true, true, true, true, true],
+        'touch toggle: clear button visibility never moves toolbar buttons'
+      );
+      eq([compTouch.btnPen.style.display, compTouch.btnErase.style.display, compTouch.btnUndo.style.display], [undefined, undefined, undefined], 'touch toggle: clear button visibility does not affect other buttons');
+      compTouch.destroy();
+
+      // 13g) 构造组件时从插件读取设置
+      const compSet1 = mkHw({ store: null, getHwSettings: () => ({ fingerClickToggle: false, touchTrigger: 'double', showClearButton: true }) });
+      eq(compSet1._hwSettings, { fingerClickToggle: false, touchTrigger: 'double', showClearButton: true, defaultPenWidth: 8 }, 'touch toggle: constructor reads settings from getHwSettings');
+      eq([compSet1.btnClear.style.display, compSet1.btnClear.classList.contains('sn-hw-clear-hidden')], ['', false], 'touch toggle: constructor applies initial clear button visibility');
+      compSet1.destroy();
+      const compSet2 = mkHw({ store: null, hwSettings: { showClearButton: true, touchTrigger: 'invalid' } });
+      eq(compSet2._hwSettings, { fingerClickToggle: true, touchTrigger: 'single', showClearButton: true, defaultPenWidth: 8 }, 'touch toggle: constructor reads and normalizes hwSettings property');
+      compSet2.destroy();
+
+      // 13h) 双击模式的清理：滑动、点击守卫、pointercancel、设置变更、颜色切换、旧 token、destroy
+      const compSw = mkHw(null);
+      fireDown(compSw, compSw.btnPen, 20000, 'touch');
+      compSw.el.fire('pointerup', swipeEv('pointerup', null, 1, 200, 20, 20020, { pointerType: 'touch' }));
+      eq([compSw._toolSwipe, compSw.tool], [null, 'pen'], 'touch toggle: touch drag on tool button does not start swipe or toggle');
+      compSw.applyHwSettings({ touchTrigger: 'double' });
+      fireClick(compSw, compSw.btnPen, 20100);
+      ok(!!compSw._pendingToolClick && compSw._pendingToolClickTimer !== 0, 'touch toggle: double mode first tap waits in pending state');
+      compSw.el.fire('pointerdown', swipeEv('pointerdown', compSw.btnPen, 201, 100, 20, 20200));
+      compSw.el.fire('pointermove', swipeEv('pointermove', null, 201, 160, 20, 20210));
+      compSw.el.fire('pointerup', swipeEv('pointerup', null, 201, 170, 20, 20230));
+      eq([compSw.tool, compSw._pendingToolClick, compSw._pendingToolClickTimer], ['erase', null, 0], 'touch toggle: pen swipe switches tool and cancels pending tap');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq(compSw.tool, 'erase', 'touch toggle: cancelled pending tap never fires later');
+      const evGuarded = fireClick(compSw, compSw.btnPen, 20300);
+      eq([evGuarded.prevented, evGuarded.stopped, compSw.tool, compSw._pendingToolClick, compSw._pendingToolClickTimer, compSw._touchButtonDown], [1, 1, 'erase', null, 0, null], 'touch toggle: click right after swipe is swallowed without toggling');
+      compSw._setTool('pen');
+      compSw._toolSwipeClickGuardAt = 20400;
+      fireClick(compSw, compSw.btnPen, 20500);
+      eq([compSw.tool, compSw._pendingToolClick, compSw._pendingToolClickTimer], ['pen', null, 0], 'touch toggle: guarded click leaves tool unchanged');
+      compSw._toolSwipeClickGuardAt = NaN;
+      compSw.applyHwSettings({ touchTrigger: 'double' });
+      fireClick(compSw, compSw.btnPen, 20600);
+      ok(!!compSw._pendingToolClick, 'touch toggle: pending before touch pointercancel');
+      compSw.el.fire('pointercancel', mkEvt(btnTarget(compSw.btnPen), { type: 'pointercancel', pointerType: 'touch', pointerId: 1, timeStamp: 20650 }));
+      eq([compSw._pendingToolClick, compSw._pendingToolClickTimer, compSw._touchButtonDown], [null, 0, null], 'touch toggle: touch pointercancel clears pending tap and touch record');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq(compSw.tool, 'pen', 'touch toggle: cancelled pending tap does not select after timeout');
+      fireClick(compSw, compSw.btnPen, 20800);
+      ok(!!compSw._pendingToolClick, 'touch toggle: pending before pen pointercancel');
+      compSw.el.fire('pointercancel', mkEvt(compSw.canvasEl, { type: 'pointercancel', pointerType: 'pen', pointerId: 9, timeStamp: 20850 }));
+      ok(!!compSw._pendingToolClick, 'touch toggle: pen pointercancel keeps pending tap');
+      compSw._setColor('red');
+      eq([compSw._pendingToolClick, compSw._pendingToolClickTimer, compSw.color, compSw.tool], [null, 0, 'red', 'pen'], 'touch toggle: choosing a color cancels pending tap');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq([compSw.tool, compSw._pendingToolClick], ['pen', null], 'touch toggle: cancelled pending tap does not fire after color change');
+      compSw.applyHwSettings({ touchTrigger: 'double' });
+      fireClick(compSw, compSw.btnPen, 21000);
+      ok(!!compSw._pendingToolClick, 'touch toggle: pending before settings change');
+      compSw.applyHwSettings({ fingerClickToggle: true });
+      eq([compSw._pendingToolClick, compSw._pendingToolClickTimer, compSw._touchButtonDown], [null, 0, null], 'touch toggle: applying settings cancels pending tap');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq(compSw.tool, 'pen', 'touch toggle: cancelled pending tap does not fire after settings change');
+      compSw.applyHwSettings({ touchTrigger: 'double' });
+      compSw._setTool('pen');
+      fireClick(compSw, compSw.btnPen, 21400);
+      const oldTok = compSw._pendingToolClick.token;
+      compSw._cancelPendingToolClick();
+      fireClick(compSw, compSw.btnErase, 21600);
+      const newTok = compSw._pendingToolClick.token;
+      ok(newTok !== oldTok, 'touch toggle: pending token changes after cancel');
+      compSw._onPendingToolClickTimer(oldTok);
+      eq([compSw.tool, compSw._pendingToolClick.token], ['pen', newTok], 'touch toggle: stale timer token cannot override newer pending tap');
+      compSw._cancelPendingToolClick();
+      compSw._setTool('pen');
+      fireClick(compSw, compSw.btnPen, 22000);
+      ok(!!compSw._pendingToolClick && compSw._pendingToolClickTimer !== 0, 'touch toggle: pending before destroy');
+      compSw.destroy();
+      eq([compSw.destroyed, compSw._pendingToolClick, compSw._pendingToolClickTimer, compSw._touchButtonDown], [true, null, 0, null], 'touch toggle: destroy clears pending tap timer and touch record');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq(compSw.tool, 'pen', 'touch toggle: timer after destroy is ignored');
+
+      // 13i) 双击模式：窗口内第二次只切一次；单击超时按原按钮选择
+      const compDbl = mkHw(null);
+      compDbl.applyHwSettings({ touchTrigger: 'double' });
+      const evDbl1 = fireClick(compDbl, compDbl.btnPen, 1000);
+      eq([compDbl.tool, compDbl._pendingToolClick.target, compDbl._pendingToolClick.at, compDbl._pendingToolClickTimer !== 0, evDbl1.prevented, evDbl1.stopped], ['pen', 'pen', 1000, true, 1, 1], 'touch toggle: double mode first tap queues pending target and time');
+      const evDbl2 = fireClick(compDbl, compDbl.btnPen, 1100);
+      eq([compDbl.tool, compDbl._pendingToolClick, compDbl._pendingToolClickTimer, evDbl2.prevented, evDbl2.stopped], ['erase', null, 0, 1, 1], 'touch toggle: second tap inside window toggles once and clears pending');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq(compDbl.tool, 'erase', 'touch toggle: double tap toggles exactly once');
+      compDbl._setTool('pen');
+      fireClick(compDbl, compDbl.btnPen, 2000);
+      eq([compDbl.tool, compDbl._pendingToolClick.target], ['pen', 'pen'], 'touch toggle: single tap keeps tool while waiting');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq([compDbl.tool, compDbl._pendingToolClick, compDbl._pendingToolClickTimer], ['pen', null, 0], 'touch toggle: single tap on current tool leaves tool unchanged');
+      compDbl._setTool('erase');
+      fireClick(compDbl, compDbl.btnPen, 3000);
+      eq(compDbl.tool, 'erase', 'touch toggle: single tap on other button waits without switching');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq(compDbl.tool, 'pen', 'touch toggle: single tap timeout selects tapped button');
+      compDbl._setTool('erase');
+      fireClick(compDbl, compDbl.btnErase, 4000);
+      fireClick(compDbl, compDbl.btnErase, 4100);
+      eq(compDbl.tool, 'pen', 'touch toggle: double tap on erase button toggles to pen');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq(compDbl.tool, 'pen', 'touch toggle: double tap on erase button toggles once');
+      compDbl._setTool('pen');
+      fireClick(compDbl, compDbl.btnPen, 5000);
+      eq([compDbl.tool, compDbl._pendingToolClick.target, compDbl._pendingToolClick.at], ['pen', 'pen', 5000], 'touch toggle: triple tap first press queues pending');
+      fireClick(compDbl, compDbl.btnPen, 5050);
+      eq([compDbl.tool, compDbl._pendingToolClick], ['erase', null], 'touch toggle: triple tap second press toggles once');
+      fireClick(compDbl, compDbl.btnPen, 5100);
+      eq([compDbl.tool, compDbl._pendingToolClick.target, compDbl._pendingToolClick.at], ['erase', 'pen', 5100], 'touch toggle: triple tap third press queues button selection');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq([compDbl.tool, compDbl._pendingToolClick], ['pen', null], 'touch toggle: triple tap third press selects tapped button after timeout');
+      compDbl._setTool('pen');
+      fireClick(compDbl, compDbl.btnPen, 6000);
+      fireClick(compDbl, compDbl.btnPen, 6290);
+      eq([compDbl.tool, compDbl._pendingToolClick.at], ['pen', 6290], 'touch toggle: tap at exactly 290ms starts a new pending window');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq([compDbl.tool, compDbl._pendingToolClick], ['pen', null], 'touch toggle: boundary tap times out to tapped button');
+      compDbl.applyHwSettings({ fingerClickToggle: false, touchTrigger: 'double' });
+      compDbl._setTool('pen');
+      fireClick(compDbl, compDbl.btnErase, 8000);
+      eq([compDbl.tool, compDbl._pendingToolClick, compDbl._pendingToolClickTimer], ['erase', null, 0], 'touch toggle: disabled switch overrides double mode');
+      compDbl.destroy();
+
+      // 13j) HwSettingTab：fallback DOM 渲染、点击更新、实时应用与保存、容错
+      const tabPlugin = Object.create(C.prototype);
+      tabPlugin.components = new Set();
+      const tabSaved = [];
+      const tabApplied = [];
+      tabPlugin.loadData = async () => ({ fingerClickToggle: true, touchTrigger: 'single', showClearButton: false });
+      tabPlugin.saveData = async (d) => { tabSaved.push(d); };
+      tabPlugin.components.add({ applyHwSettings(raw) { tabApplied.push(raw); } });
+      await tabPlugin._loadHwSettings();
+      eq(tabPlugin.getHwSettings(), { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'hw tab: plugin loads stored settings');
+      const tab = new C.__internals.HwSettingTab(null, tabPlugin);
+      eq([tab.app, tab.plugin === tabPlugin, tab.containerEl], [null, true, null], 'hw tab: constructor stores app/plugin and inherits containerEl');
+      tab.containerEl = hwDoc.createElement('div');
+      tab.display();
+      const tabKids = tab.containerEl.children;
+      eq(tabKids.length, 5, 'hw tab: fallback DOM renders heading and four setting rows');
+      eq(tabKids[0].tagName, 'H3', 'hw tab: heading element');
+      ok(String(tabKids[0].textContent).indexOf('手写设置') >= 0, 'hw tab: heading mentions handwriting settings');
+      eq(tabKids.slice(1).map((r) => r.getAttribute('data-setting')), ['fingerClickToggle', 'touchTrigger', 'showClearButton', 'defaultPenWidth'], 'hw tab: rows carry setting keys');
+      eq(tabKids.slice(1).map((r) => r.children[0].textContent), ['手指点击反复切换', '手指触发方式', '显示清空按钮', '默认笔尖粗细'], 'hw tab: row names match definitions');
+      ok(String(tabKids[1].children[1].textContent).indexOf('手指轻点') >= 0, 'hw tab: finger toggle row has description');
+      const toggleFinger = tabKids[1].children[2];
+      eq([toggleFinger.tagName, toggleFinger.getAttribute('data-setting-toggle'), toggleFinger.textContent, toggleFinger.getAttribute('aria-pressed'), toggleFinger.classList.contains('is-active')], ['BUTTON', 'fingerClickToggle', '已开启', 'true', true], 'hw tab: finger toggle starts on');
+      const toggleClear = tabKids[3].children[2];
+      eq([toggleClear.getAttribute('data-setting-toggle'), toggleClear.textContent, toggleClear.getAttribute('aria-pressed'), toggleClear.classList.contains('is-active')], ['showClearButton', '已关闭', 'false', false], 'hw tab: clear toggle starts off');
+      const dropGroup = tabKids[2].children[2];
+      eq([dropGroup.getAttribute('data-setting-dropdown'), dropGroup.children.length], ['touchTrigger', 2], 'hw tab: trigger dropdown has two options');
+      const optSingle = dropGroup.children[0];
+      const optDouble = dropGroup.children[1];
+      eq([optSingle.getAttribute('data-value'), optSingle.textContent, optSingle.classList.contains('is-active'), optSingle.getAttribute('aria-pressed')], ['single', '单击', true, 'true'], 'hw tab: single option active by default');
+      eq([optDouble.getAttribute('data-value'), optDouble.textContent, optDouble.classList.contains('is-active'), optDouble.getAttribute('aria-pressed')], ['double', '双击', false, 'false'], 'hw tab: double option inactive by default');
+      toggleFinger.fire('click', {});
+      eq(tabPlugin.getHwSettings(), { fingerClickToggle: false, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'hw tab: clicking finger toggle updates plugin settings');
+      eq([toggleFinger.textContent, toggleFinger.getAttribute('aria-pressed'), toggleFinger.classList.contains('is-active')], ['已关闭', 'false', false], 'hw tab: finger toggle button reflects off state');
+      eq([tabApplied.length, tabSaved.length], [1, 1], 'hw tab: change applies to components and saves once');
+      eq(tabApplied[0], { fingerClickToggle: false, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'hw tab: components receive new settings');
+      eq(tabSaved[0], { fingerClickToggle: false, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'hw tab: saveData receives new settings');
+      optDouble.fire('click', {});
+      eq(tabPlugin.getHwSettings(), { fingerClickToggle: false, touchTrigger: 'double', showClearButton: false, defaultPenWidth: 8 }, 'hw tab: clicking double option updates trigger');
+      eq([optSingle.classList.contains('is-active'), optDouble.classList.contains('is-active'), optSingle.getAttribute('aria-pressed'), optDouble.getAttribute('aria-pressed')], [false, true, 'false', 'true'], 'hw tab: dropdown options reflect double selection');
+      eq([tabSaved.length, tabApplied.length], [2, 2], 'hw tab: dropdown change saves and applies once');
+      eq(tabSaved[1], { fingerClickToggle: false, touchTrigger: 'double', showClearButton: false, defaultPenWidth: 8 }, 'hw tab: saved trigger change');
+      toggleClear.fire('click', {});
+      eq([tabPlugin.getHwSettings().showClearButton, toggleClear.textContent, toggleClear.classList.contains('is-active')], [true, '已开启', true], 'hw tab: clicking clear toggle turns it on');
+      eq([tabSaved.length, tabApplied.length], [3, 3], 'hw tab: clear toggle change saves and applies once');
+      toggleClear.fire('click', {});
+      eq([tabPlugin.getHwSettings().showClearButton, toggleClear.textContent], [false, '已关闭'], 'hw tab: clicking clear toggle again turns it off');
+      eq([tabSaved.length, tabApplied.length], [4, 4], 'hw tab: clear toggle off saves and applies once');
+      tab.display();
+      const tabKids2 = tab.containerEl.children;
+      eq(tabKids2.length, 5, 'hw tab: second display keeps five elements');
+      const toggleFinger2 = tabKids2[1].children[2];
+      eq([toggleFinger2 !== toggleFinger, toggleFinger2.textContent], [true, '已关闭'], 'hw tab: display rebuilds controls with current state');
+      toggleFinger2.fire('click', {});
+      eq([tabPlugin.getHwSettings().fingerClickToggle, toggleFinger2.textContent, tabSaved.length, tabApplied.length], [true, '已开启', 5, 5], 'hw tab: re-rendered toggle works and saves once');
+      tabPlugin.components.add({ applyHwSettings() { throw new Error('boom'); } });
+      tabPlugin.components.add({ applyHwSettings(raw) { tabApplied.push(raw); } });
+      const mergedA = tabPlugin.updateHwSettings({ touchTrigger: 'single' });
+      eq(mergedA, { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'hw tab: update merges patch with current settings');
+      eq(tabPlugin.hwSettings, mergedA, 'hw tab: plugin keeps normalized settings');
+      eq(tabSaved[tabSaved.length - 1], mergedA, 'hw tab: saveData receives merged settings');
+      eq(tabSaved.length, 6, 'hw tab: merge saved once');
+      eq(tabApplied.length, 7, 'hw tab: throwing component is skipped and other components still updated');
+      eq(tabApplied[6], mergedA, 'hw tab: later component receives merged settings after a failing one');
+      const mergedB = tabPlugin.updateHwSettings({ touchTrigger: 'bogus', showClearButton: 'yes' });
+      eq(mergedB, mergedA, 'hw tab: invalid patch values fall back to defaults');
+      eq([tabSaved.length, tabApplied.length], [7, 9], 'hw tab: invalid patch still saves and applies once');
+      const mergedC = tabPlugin.updateHwSettings(null);
+      eq(mergedC, mergedA, 'hw tab: null patch keeps current settings');
+      eq([tabSaved.length, tabApplied.length], [8, 11], 'hw tab: null patch still saves and applies once');
+      const loadedPlugin = Object.create(C.prototype);
+      loadedPlugin.loadData = async () => ({ fingerClickToggle: false, touchTrigger: 'double', showClearButton: true });
+      await loadedPlugin._loadHwSettings();
+      eq([loadedPlugin.hwSettings, loadedPlugin.getHwSettings()], [{ fingerClickToggle: false, touchTrigger: 'double', showClearButton: true, defaultPenWidth: 8 }, { fingerClickToggle: false, touchTrigger: 'double', showClearButton: true, defaultPenWidth: 8 }], 'hw tab: loadData values retained');
+      ok(loadedPlugin.getHwSettings() !== loadedPlugin.hwSettings, 'hw tab: getHwSettings returns a fresh snapshot');
+      const invalidPlugin = Object.create(C.prototype);
+      invalidPlugin.loadData = async () => ({ fingerClickToggle: 1, touchTrigger: 'quadruple', showClearButton: 'yes' });
+      await invalidPlugin._loadHwSettings();
+      eq(invalidPlugin.getHwSettings(), { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'hw tab: invalid stored values normalize to defaults');
+      const brokenLoadPlugin = Object.create(C.prototype);
+      brokenLoadPlugin.loadData = async () => { throw new Error('disk fail'); };
+      await brokenLoadPlugin._loadHwSettings();
+      eq(brokenLoadPlugin.getHwSettings(), { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'hw tab: loadData failure falls back to defaults');
+      const unloadedPlugin = Object.create(C.prototype);
+      eq(unloadedPlugin.getHwSettings(), { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'hw tab: unloaded plugin reports default settings');
+      eq(unloadedPlugin.hwSettings, { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'hw tab: getHwSettings initializes stored settings');
+
+      // 15) 0.6.1：手指点击在 pointerup 阶段处理，合成 click 被守卫吞掉
+      const fireTapDown = (c, btn, ts, x, y, extra) => {
+        const ev = mkEvt(btn ? btnTarget(btn) : outsideTarget, Object.assign({
+          type: 'pointerdown', pointerType: 'touch', pointerId: 1, clientX: x, clientY: y, timeStamp: ts
+        }, extra || {}));
+        c.el.fire('pointerdown', ev);
+        return ev;
+      };
+      const fireTapUp = (c, btn, ts, x, y, extra) => {
+        const ev = mkEvt(btn ? btnTarget(btn) : outsideTarget, Object.assign({
+          type: 'pointerup', pointerType: 'touch', pointerId: 1, clientX: x, clientY: y, timeStamp: ts
+        }, extra || {}));
+        c.el.fire('pointerup', ev);
+        return ev;
+      };
+      const guardBtn = (g, c) => (g ? (g.button === c.btnPen ? 'pen' : g.button === c.btnErase ? 'erase' : 'other') : null);
+      const guardAt = (g) => (g ? g.at : null);
+
+      // 15a) 单击模式（默认）：pointerdown -> pointerup 立即切换并设守卫 -> 合成 click 被吞不双切
+      const compTap = mkHw(null);
+      eq([compTap.tool, compTap._hwSettings, compTap._touchButtonDown, compTap._toolTouchClickGuard],
+        ['pen', { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, null, null],
+        'touch up: default state');
+
+      fireTapDown(compTap, compTap.btnPen, 1000, 100, 100);
+      eq(compTap._touchButtonDown, { button: compTap.btnPen, pointerId: 1, at: 1000, startX: 100, startY: 100 }, 'touch up: pointerdown records button, pointerId, time and start point');
+      eq([compTap._toolTouchClickGuard, compTap.tool], [null, 'pen'], 'touch up: pointerdown alone does not toggle or arm guard');
+      fireTapUp(compTap, compTap.btnPen, 1080, 103, 101);
+      eq([compTap.tool, compTap.el.classList.contains('sn-hw-erasing')], ['erase', true], 'touch up: pointerup toggles immediately without click');
+      eq(compTap._touchButtonDown, null, 'touch up: pointerup clears touch record');
+      eq([guardBtn(compTap._toolTouchClickGuard, compTap), guardAt(compTap._toolTouchClickGuard)], ['pen', 1080], 'touch up: pointerup arms click guard for the button and time');
+      compTap.el.fire('lostpointercapture', mkEvt(btnTarget(compTap.btnPen), { type: 'lostpointercapture', pointerType: 'touch', pointerId: 1, timeStamp: 1095 }));
+      eq([guardBtn(compTap._toolTouchClickGuard, compTap), guardAt(compTap._toolTouchClickGuard), compTap.tool], ['pen', 1080, 'erase'], 'touch up: lostpointercapture after pointerup keeps guard and tool');
+      const clickAfterTapTouch = fireClick(compTap, compTap.btnPen, 1120, { pointerType: 'touch' });
+      eq([clickAfterTapTouch.prevented, clickAfterTapTouch.stopped], [1, 1], 'touch up: synthetic touch click is still consumed');
+      eq([compTap.tool, compTap._toolTouchClickGuard, compTap._pendingToolClick], ['erase', null, null], 'touch up: guarded touch click does not toggle twice and consumes guard');
+
+      fireTapDown(compTap, compTap.btnPen, 1800, 90, 90);
+      eq(compTap._toolTouchClickGuard, null, 'touch up: next pointerdown clears previous guard');
+      fireTapUp(compTap, compTap.btnPen, 1860, 91, 91);
+      eq([compTap.tool, compTap.el.classList.contains('sn-hw-erasing')], ['pen', false], 'touch up: second tap on same button toggles back to pen');
+      eq([guardBtn(compTap._toolTouchClickGuard, compTap), guardAt(compTap._toolTouchClickGuard)], ['pen', 1860], 'touch up: second tap arms guard at pointerup time');
+      const clickUndef = fireClick(compTap, compTap.btnPen, 1890, { pointerType: undefined });
+      eq([clickUndef.prevented, clickUndef.stopped, compTap.tool, compTap._toolTouchClickGuard], [1, 1, 'pen', null], 'touch up: synthetic click without pointerType is swallowed after pointerup toggle');
+
+      fireTapDown(compTap, compTap.btnErase, 2500, 10, 10);
+      fireTapUp(compTap, compTap.btnErase, 2560, 10, 10);
+      eq(compTap.tool, 'erase', 'touch up: tap on erase button while pen toggles to erase');
+      eq([guardBtn(compTap._toolTouchClickGuard, compTap), guardAt(compTap._toolTouchClickGuard)], ['erase', 2560], 'touch up: erase tap arms guard for erase button');
+      const clickMouse = fireClick(compTap, compTap.btnErase, 2590, { pointerType: 'mouse' });
+      eq([clickMouse.prevented, clickMouse.stopped, compTap.tool, compTap._toolTouchClickGuard], [1, 1, 'erase', null], 'touch up: synthetic mouse click is swallowed after erase tap toggle');
+      fireTapDown(compTap, compTap.btnErase, 3200, 10, 10);
+      fireTapUp(compTap, compTap.btnErase, 3260, 13, 10);
+      eq(compTap.tool, 'pen', 'touch up: repeated tap on same erase button toggles back to pen');
+      fireClick(compTap, compTap.btnErase, 3290, { pointerType: 'touch' });
+      eq([compTap.tool, compTap.el.classList.contains('sn-hw-erasing')], ['pen', false], 'touch up: guarded touch click after erase toggle does not double-toggle');
+
+      // 位移阈值：12px 算 tap，超过算滚动不触发、不设守卫
+      fireTapDown(compTap, compTap.btnPen, 4000, 100, 100);
+      fireTapUp(compTap, compTap.btnPen, 4060, 112, 100);
+      eq(compTap.tool, 'erase', 'touch up: movement of exactly 12px still counts as tap');
+      fireClick(compTap, compTap.btnPen, 4090, { pointerType: undefined });
+      eq([compTap.tool, compTap._toolTouchClickGuard], ['erase', null], 'touch up: guarded click after 12px tap is swallowed');
+
+      fireTapDown(compTap, compTap.btnPen, 4400, 100, 100);
+      fireTapUp(compTap, compTap.btnPen, 4460, 112.1, 100);
+      eq([compTap.tool, compTap._touchButtonDown, compTap._toolTouchClickGuard], ['erase', null, null], 'touch up: movement over 12px is a scroll and does not toggle or arm guard');
+      eq(compTap._pendingToolClick, null, 'touch up: scroll leaves no pending click');
+      fireClick(compTap, compTap.btnPen, 4490, { pointerType: 'mouse' });
+      eq(compTap.tool, 'pen', 'touch up: click after scroll follows normal select path');
+
+      fireTapDown(compTap, compTap.btnErase, 4800, 100, 100);
+      fireTapUp(compTap, compTap.btnErase, 4860, 121, 121);
+      eq([compTap.tool, compTap._touchButtonDown, compTap._toolTouchClickGuard], ['pen', null, null], 'touch up: diagonal scroll over 12px does not toggle');
+
+      // pointerId 不匹配忽略；跨按钮 pointerup 忽略；按钮外抬起回退记录按钮
+      fireTapDown(compTap, compTap.btnPen, 5100, 100, 100, { pointerId: 1 });
+      fireTapUp(compTap, compTap.btnPen, 5160, 100, 100, { pointerId: 2 });
+      eq([compTap.tool, compTap._toolTouchClickGuard], ['pen', null], 'touch up: pointerup with different pointerId is ignored');
+      eq([!!compTap._touchButtonDown, compTap._touchButtonDown && compTap._touchButtonDown.pointerId], [true, 1], 'touch up: mismatched pointerup keeps the original touch record');
+      fireTapUp(compTap, compTap.btnPen, 5190, 101, 100, { pointerId: 1 });
+      eq([compTap.tool, guardBtn(compTap._toolTouchClickGuard, compTap), guardAt(compTap._toolTouchClickGuard)], ['erase', 'pen', 5190], 'touch up: matching pointerup after mismatch still toggles using recorded pointerId');
+      fireClick(compTap, compTap.btnPen, 5220, { pointerType: undefined });
+      eq([compTap.tool, compTap._toolTouchClickGuard], ['erase', null], 'touch up: click swallowed after delayed matching pointerup');
+
+      fireTapDown(compTap, compTap.btnPen, 5600, 100, 100);
+      fireTapUp(compTap, compTap.btnErase, 5660, 102, 102);
+      eq([compTap.tool, compTap._touchButtonDown, compTap._toolTouchClickGuard], ['erase', null, null], 'touch up: pointerup on a different button is ignored and leaves no guard');
+      fireClick(compTap, compTap.btnPen, 5690, { pointerType: 'mouse' });
+      eq(compTap.tool, 'pen', 'touch up: click after cross-button pointerup follows normal select path');
+
+      fireTapDown(compTap, compTap.btnErase, 6100, 200, 200);
+      fireTapUp(compTap, null, 6160, 203, 201);
+      eq([compTap.tool, guardBtn(compTap._toolTouchClickGuard, compTap), guardAt(compTap._toolTouchClickGuard)], ['erase', 'erase', 6160], 'touch up: pointerup outside buttons falls back to recorded button and toggles');
+      fireClick(compTap, compTap.btnErase, 6190, { pointerType: undefined });
+      eq([compTap.tool, compTap._toolTouchClickGuard], ['erase', null], 'touch up: guarded click on recorded button is swallowed');
+
+      // 守卫按按钮：另一按钮的 click 不被吞
+      fireTapDown(compTap, compTap.btnPen, 6600, 100, 100);
+      fireTapUp(compTap, compTap.btnPen, 6660, 100, 100);
+      eq(compTap.tool, 'pen', 'touch up: tap on pen button toggles erase to pen');
+      eq([guardBtn(compTap._toolTouchClickGuard, compTap), guardAt(compTap._toolTouchClickGuard)], ['pen', 6660], 'touch up: guard bound to pen button');
+      const clickOtherBtn = fireClick(compTap, compTap.btnErase, 6690, { pointerType: 'touch' });
+      eq([clickOtherBtn.prevented, clickOtherBtn.stopped], [1, 1], 'touch up: click on other button is still consumed by toolbar handler');
+      eq([compTap.tool, compTap._toolTouchClickGuard], ['erase', null], 'touch up: guard does not swallow click on a different button (touch click falls through to toggle)');
+
+      // 守卫 600ms 窗口与过期：过期后的正常 click 不被吞
+      fireTapDown(compTap, compTap.btnPen, 7100, 100, 100);
+      fireTapUp(compTap, compTap.btnPen, 7160, 100, 100);
+      eq(compTap.tool, 'pen', 'touch up: tap on pen button toggles erase to pen before guard boundary');
+      fireClick(compTap, compTap.btnPen, 7760, { pointerType: 'touch' });
+      eq([compTap.tool, compTap._toolTouchClickGuard], ['pen', null], 'touch up: click at exactly 600ms after pointerup is still guarded');
+      fireTapDown(compTap, compTap.btnPen, 8100, 100, 100);
+      fireTapUp(compTap, compTap.btnPen, 8160, 100, 100);
+      eq(compTap.tool, 'erase', 'touch up: tap toggles pen to erase before stale guard check');
+      fireClick(compTap, compTap.btnPen, 8761, { pointerType: undefined });
+      eq([compTap._toolTouchClickGuard, compTap.tool], [null, 'pen'], 'touch up: click 601ms after pointerup is no longer guarded and follows normal select path');
+
+      // 鼠标 / 笔不走进 pointerup 手指路径
+      compTap.el.fire('pointerdown', swipeEv('pointerdown', compTap.btnErase, 51, 50, 50, 9100, { pointerType: 'mouse' }));
+      eq([compTap._touchButtonDown, compTap._toolTouchClickGuard], [null, null], 'touch up: mouse pointerdown records no touch state');
+      compTap.el.fire('pointerup', swipeEv('pointerup', compTap.btnErase, 51, 50, 50, 9160, { pointerType: 'mouse' }));
+      eq([compTap.tool, compTap._toolTouchClickGuard, compTap._pendingToolClick], ['pen', null, null], 'touch up: mouse pointerup does not toggle and arms no guard');
+      const clickMouse2 = fireClick(compTap, compTap.btnErase, 9190, { pointerType: 'mouse' });
+      eq([clickMouse2.prevented, compTap.tool], [1, 'erase'], 'touch up: mouse click selects erase as before');
+      compTap.el.fire('pointerdown', swipeEv('pointerdown', compTap.btnErase, 52, 50, 50, 9500, { pointerType: 'mouse' }));
+      compTap.el.fire('pointerup', swipeEv('pointerup', compTap.btnErase, 52, 50, 50, 9560, { pointerType: 'mouse' }));
+      fireClick(compTap, compTap.btnErase, 9590, { pointerType: 'mouse' });
+      eq(compTap.tool, 'erase', 'touch up: repeated mouse click on erase button stays erase (no toggle)');
+
+      compTap.el.fire('pointerdown', swipeEv('pointerdown', compTap.btnPen, 61, 100, 20, 9900));
+      eq(compTap._touchButtonDown, null, 'touch up: pen pointerdown clears touch record');
+      compTap.el.fire('pointerup', swipeEv('pointerup', compTap.btnPen, 61, 100, 20, 9960));
+      eq([compTap.tool, compTap._toolTouchClickGuard, compTap._toolSwipe], ['erase', null, null], 'touch up: pen pointerup without swipe neither toggles nor arms touch guard');
+      fireClick(compTap, compTap.btnPen, 9990, { pointerType: 'pen' });
+      eq(compTap.tool, 'pen', 'touch up: pen click selects pen as before');
+
+      compTap.el.fire('pointerdown', swipeEv('pointerdown', compTap.btnPen, 62, 100, 20, 10300));
+      compTap.el.fire('pointermove', swipeEv('pointermove', null, 62, 160, 20, 10310));
+      compTap.el.fire('pointerup', swipeEv('pointerup', null, 62, 170, 20, 10330));
+      eq([compTap.tool, compTap._toolSwipe, compTap._toolSwipeClickGuardAt, compTap._toolTouchClickGuard], ['erase', null, 10330, null], 'touch up: pen swipe still switches and arms swipe click guard');
+      const clickAfterSwipe = fireClick(compTap, compTap.btnPen, 10360, { pointerType: 'pen' });
+      eq([clickAfterSwipe.prevented, clickAfterSwipe.stopped, compTap.tool], [1, 1, 'erase'], 'touch up: click right after pen swipe is still swallowed by swipe guard');
+
+      // 键盘 / 无 pointerdown 的 click 走原兜底
+      const kbClick = fireClick(compTap, compTap.btnPen, 11000, { pointerType: undefined });
+      eq([kbClick.prevented, kbClick.stopped, compTap.tool], [1, 1, 'pen'], 'touch up: keyboard click without pointer events selects pen');
+      fireClick(compTap, compTap.btnErase, 11300, { pointerType: undefined });
+      eq(compTap.tool, 'erase', 'touch up: keyboard click without pointer events selects erase');
+      eq([compTap.strokes.length, compTap.history.length, compTap._activePointerId, compTap._currentStroke, compTap._pan], [0, 0, null, null, null], 'touch up: pointerup taps never create strokes/history/active pointer');
+      compTap.destroy();
+
+      // 15b) pointercancel / lostpointercapture / destroy
+      const compCancel = mkHw(null);
+      fireTapDown(compCancel, compCancel.btnPen, 1000, 100, 100);
+      ok(!!compCancel._touchButtonDown, 'touch cancel: touch record exists before cancel');
+      compCancel.el.fire('pointercancel', mkEvt(btnTarget(compCancel.btnPen), { type: 'pointercancel', pointerType: 'touch', pointerId: 1, clientX: 100, clientY: 100, timeStamp: 1040 }));
+      eq([compCancel.tool, compCancel._touchButtonDown, compCancel._toolTouchClickGuard, compCancel._pendingToolClick, compCancel._pendingToolClickTimer], ['pen', null, null, null, 0], 'touch cancel: pointercancel clears touch state without toggling');
+      fireTapUp(compCancel, compCancel.btnPen, 1060, 100, 100);
+      eq([compCancel.tool, compCancel._toolTouchClickGuard], ['pen', null], 'touch cancel: pointerup after cancel is ignored');
+      compCancel.el.fire('pointercancel', mkEvt(btnTarget(compCancel.btnPen), { type: 'pointercancel', pointerType: 'touch', pointerId: 2, timeStamp: 1070 }));
+      eq(compCancel.tool, 'pen', 'touch cancel: stray pointercancel is harmless');
+
+      fireTapDown(compCancel, compCancel.btnErase, 1200, 50, 50, { pointerId: 3 });
+      compCancel.el.fire('lostpointercapture', mkEvt(btnTarget(compCancel.btnErase), { type: 'lostpointercapture', pointerType: 'touch', pointerId: 3, timeStamp: 1210 }));
+      eq([compCancel._touchButtonDown && compCancel._touchButtonDown.button === compCancel.btnErase, compCancel.tool], [true, 'pen'], 'touch cancel: lostpointercapture without active swipe leaves touch record and tool intact');
+      fireTapUp(compCancel, compCancel.btnErase, 1260, 50, 50, { pointerId: 3 });
+      eq(compCancel.tool, 'erase', 'touch cancel: tap completes normally after lostpointercapture');
+      eq(compCancel._toolTouchClickGuard && compCancel._toolTouchClickGuard.at, 1260, 'touch cancel: tap after lostpointercapture arms guard');
+      fireClick(compCancel, compCancel.btnErase, 1290, { pointerType: undefined });
+      eq([compCancel.tool, compCancel._toolTouchClickGuard], ['erase', null], 'touch cancel: guarded click after tap is swallowed');
+
+      compCancel.applyHwSettings({ touchTrigger: 'double' });
+      fireTapDown(compCancel, compCancel.btnPen, 1500, 100, 100);
+      fireTapUp(compCancel, compCancel.btnPen, 1560, 100, 100);
+      ok(!!compCancel._pendingToolClick && compCancel._pendingToolClickTimer !== 0, 'touch cancel: double-mode tap queues pending before cancel');
+      compCancel.el.fire('pointercancel', mkEvt(btnTarget(compCancel.btnPen), { type: 'pointercancel', pointerType: 'touch', pointerId: 1, timeStamp: 1600 }));
+      eq([compCancel._pendingToolClick, compCancel._pendingToolClickTimer, compCancel._toolTouchClickGuard, compCancel._touchButtonDown], [null, 0, null, null], 'touch cancel: pointercancel clears pending tap, timer and guard');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq([compCancel.tool, compCancel._pendingToolClick], ['erase', null], 'touch cancel: cancelled pending tap never fires after timeout');
+
+      compCancel.applyHwSettings({ touchTrigger: 'double' });
+      fireTapDown(compCancel, compCancel.btnErase, 2000, 60, 60);
+      fireTapUp(compCancel, compCancel.btnErase, 2060, 60, 60);
+      ok(!!compCancel._pendingToolClick, 'touch cancel: pending exists before destroy');
+      fireTapDown(compCancel, compCancel.btnPen, 2100, 100, 100);
+      ok(!!compCancel._touchButtonDown, 'touch cancel: touch record exists before destroy');
+      compCancel.destroy();
+      eq([compCancel.destroyed, compCancel._touchButtonDown, compCancel._toolTouchClickGuard, compCancel._pendingToolClick, compCancel._pendingToolClickTimer], [true, null, null, null, 0], 'touch cancel: destroy clears touch record, guard and pending timer');
+      fireTapUp(compCancel, compCancel.btnPen, 2160, 100, 100);
+      fireClick(compCancel, compCancel.btnPen, 2190, { pointerType: 'touch' });
+      eq([compCancel.tool, compCancel._toolTouchClickGuard], ['erase', null], 'touch cancel: pointerup and click after destroy are ignored');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq(compCancel.tool, 'erase', 'touch cancel: pending timer after destroy is ignored');
+
+      // 15c) 设置变化：清守卫/记录/待定；设置关闭走原 click 选择
+      const compSettings = mkHw(null);
+      fireTapDown(compSettings, compSettings.btnPen, 1000, 100, 100);
+      fireTapUp(compSettings, compSettings.btnPen, 1060, 100, 100);
+      eq([compSettings.tool, guardBtn(compSettings._toolTouchClickGuard, compSettings)], ['erase', 'pen'], 'touch settings: tap toggles and arms guard before settings change');
+      compSettings.applyHwSettings({ showClearButton: true });
+      eq([compSettings._toolTouchClickGuard, compSettings._touchButtonDown, compSettings._pendingToolClick, compSettings.btnClear.style.display], [null, null, null, ''], 'touch settings: applyHwSettings clears guard/record and updates clear button');
+      fireClick(compSettings, compSettings.btnPen, 1090, { pointerType: undefined });
+      eq(compSettings.tool, 'pen', 'touch settings: click after settings change is not swallowed and selects pen');
+
+      fireTapDown(compSettings, compSettings.btnErase, 1400, 50, 50);
+      ok(!!compSettings._touchButtonDown, 'touch settings: touch record exists before settings change');
+      compSettings.applyHwSettings({ showClearButton: true });
+      eq(compSettings._touchButtonDown, null, 'touch settings: applyHwSettings clears in-flight touch record');
+      fireTapUp(compSettings, compSettings.btnErase, 1460, 50, 50);
+      eq([compSettings.tool, compSettings._toolTouchClickGuard], ['pen', null], 'touch settings: pointerup after settings change does not toggle');
+
+      compSettings.applyHwSettings({ fingerClickToggle: false });
+      fireTapDown(compSettings, compSettings.btnErase, 2000, 50, 50);
+      fireTapUp(compSettings, compSettings.btnErase, 2060, 52, 50);
+      eq([compSettings.tool, compSettings._touchButtonDown, compSettings._toolTouchClickGuard], ['pen', null, null], 'touch settings: with toggle off pointerup leaves selection and arms no guard');
+      const clickOff = fireClick(compSettings, compSettings.btnErase, 2090, { pointerType: 'touch' });
+      eq([clickOff.prevented, clickOff.stopped, compSettings.tool], [1, 1, 'erase'], 'touch settings: with toggle off synthetic touch click selects erase');
+      fireTapDown(compSettings, compSettings.btnErase, 2400, 50, 50);
+      fireTapUp(compSettings, compSettings.btnErase, 2460, 50, 50);
+      fireClick(compSettings, compSettings.btnErase, 2490, { pointerType: 'touch' });
+      eq(compSettings.tool, 'erase', 'touch settings: with toggle off repeated tap on erase keeps erase');
+      fireTapDown(compSettings, compSettings.btnPen, 2800, 50, 50);
+      fireTapUp(compSettings, compSettings.btnPen, 2860, 50, 50);
+      eq([compSettings.tool, compSettings._toolTouchClickGuard], ['erase', null], 'touch settings: with toggle off pointerup on pen leaves tool unchanged');
+      fireClick(compSettings, compSettings.btnPen, 2890, { pointerType: undefined });
+      eq(compSettings.tool, 'pen', 'touch settings: with toggle off click without pointerType selects pen');
+
+      compSettings.applyHwSettings({});
+      fireTapDown(compSettings, compSettings.btnPen, 3200, 50, 50);
+      fireTapUp(compSettings, compSettings.btnPen, 3260, 50, 50);
+      eq([compSettings.tool, guardBtn(compSettings._toolTouchClickGuard, compSettings)], ['erase', 'pen'], 'touch settings: re-enabled toggle works again at pointerup');
+      fireClick(compSettings, compSettings.btnPen, 3290, { pointerType: undefined });
+      eq([compSettings.tool, compSettings._toolTouchClickGuard], ['erase', null], 'touch settings: guarded click swallowed after re-enable');
+      compSettings.destroy();
+
+      // 15d) 双击模式：两击只切一次、单击超时选原按钮、三击、290ms 边界
+      const compDouble = mkHw(null);
+      compDouble.applyHwSettings({ touchTrigger: 'double' });
+      fireTapDown(compDouble, compDouble.btnPen, 1000, 100, 100);
+      fireTapUp(compDouble, compDouble.btnPen, 1060, 102, 101);
+      eq([compDouble.tool, !!compDouble._pendingToolClick, compDouble._pendingToolClick && compDouble._pendingToolClick.target, compDouble._pendingToolClick && compDouble._pendingToolClick.at, compDouble._pendingToolClickTimer !== 0], ['pen', true, 'pen', 1060, true], 'touch double: first pointerup tap queues pending without switching');
+      eq([guardBtn(compDouble._toolTouchClickGuard, compDouble), guardAt(compDouble._toolTouchClickGuard)], ['pen', 1060], 'touch double: first tap arms click guard');
+      const dblClick1 = fireClick(compDouble, compDouble.btnPen, 1090, { pointerType: undefined });
+      eq([dblClick1.prevented, compDouble._pendingToolClick && compDouble._pendingToolClick.target, compDouble._pendingToolClickTimer !== 0, compDouble.tool], [1, 'pen', true, 'pen'], 'touch double: synthetic click after first tap is swallowed and keeps pending');
+      fireTapDown(compDouble, compDouble.btnPen, 1200, 100, 100);
+      eq([compDouble._toolTouchClickGuard, compDouble._pendingToolClick && compDouble._pendingToolClick.target], [null, 'pen'], 'touch double: second pointerdown clears click guard and keeps pending');
+      fireTapUp(compDouble, compDouble.btnPen, 1260, 101, 101);
+      eq([compDouble.tool, compDouble._pendingToolClick, compDouble._pendingToolClickTimer, guardBtn(compDouble._toolTouchClickGuard, compDouble), guardAt(compDouble._toolTouchClickGuard)], ['erase', null, 0, 'pen', 1260], 'touch double: second tap inside window toggles once and arms guard');
+      const dblClick2 = fireClick(compDouble, compDouble.btnPen, 1290, { pointerType: 'touch' });
+      eq([dblClick2.prevented, compDouble.tool, compDouble._toolTouchClickGuard], [1, 'erase', null], 'touch double: synthetic click after second tap is swallowed');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 40);
+      eq([compDouble.tool, compDouble._pendingToolClick], ['erase', null], 'touch double: double tap toggles exactly once');
+
+      fireTapDown(compDouble, compDouble.btnPen, 3000, 100, 100);
+      fireTapUp(compDouble, compDouble.btnPen, 3060, 100, 100);
+      eq([compDouble.tool, compDouble._pendingToolClick && compDouble._pendingToolClick.target, compDouble._pendingToolClick && compDouble._pendingToolClick.at], ['erase', 'pen', 3060], 'touch double: single tap on pen queues pending while erase stays active');
+      fireClick(compDouble, compDouble.btnPen, 3090, { pointerType: 'touch' });
+      eq([compDouble.tool, compDouble._pendingToolClick && compDouble._pendingToolClick.target, compDouble._pendingToolClickTimer !== 0], ['erase', 'pen', true], 'touch double: guarded click after pending tap does not change pending');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 60);
+      eq([compDouble.tool, compDouble._pendingToolClick, compDouble._pendingToolClickTimer], ['pen', null, 0], 'touch double: single tap timeout selects tapped pen button');
+
+      fireTapDown(compDouble, compDouble.btnPen, 4000, 100, 100);
+      fireTapUp(compDouble, compDouble.btnPen, 4060, 100, 100);
+      eq([compDouble.tool, compDouble._pendingToolClick && compDouble._pendingToolClick.target], ['pen', 'pen'], 'touch double: single tap on current tool waits without switching');
+      eq(fireClick(compDouble, compDouble.btnPen, 4090, { pointerType: undefined }).prevented, 1, 'touch double: guarded click after current-tool tap is swallowed');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 60);
+      eq([compDouble.tool, compDouble._pendingToolClick], ['pen', null], 'touch double: timeout on current tool keeps pen');
+
+      fireTapDown(compDouble, compDouble.btnErase, 5000, 200, 200);
+      fireTapUp(compDouble, compDouble.btnErase, 5060, 200, 200);
+      eq(compDouble.tool, 'pen', 'touch double: single tap on erase waits without switching');
+      fireClick(compDouble, compDouble.btnErase, 5090, { pointerType: undefined });
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 60);
+      eq([compDouble.tool, compDouble._pendingToolClick], ['erase', null], 'touch double: single tap timeout selects erase');
+
+      fireTapDown(compDouble, compDouble.btnErase, 6000, 200, 200);
+      fireTapUp(compDouble, compDouble.btnErase, 6060, 201, 201);
+      eq([compDouble.tool, compDouble._pendingToolClick && compDouble._pendingToolClick.target], ['erase', 'erase'], 'touch double: double tap first press queues pending on erase');
+      fireClick(compDouble, compDouble.btnErase, 6090, { pointerType: undefined });
+      fireTapDown(compDouble, compDouble.btnErase, 6200, 200, 200);
+      fireTapUp(compDouble, compDouble.btnErase, 6260, 201, 201);
+      eq([compDouble.tool, compDouble._pendingToolClick], ['pen', null], 'touch double: double tap on erase toggles to pen');
+      fireClick(compDouble, compDouble.btnErase, 6290, { pointerType: 'touch' });
+      eq(compDouble.tool, 'pen', 'touch double: guarded click after double tap does not toggle again');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 60);
+      eq(compDouble.tool, 'pen', 'touch double: double tap on erase toggles exactly once after timeout');
+
+      fireTapDown(compDouble, compDouble.btnPen, 7000, 100, 100);
+      fireTapUp(compDouble, compDouble.btnPen, 7060, 100, 100);
+      eq([compDouble.tool, compDouble._pendingToolClick && compDouble._pendingToolClick.target, compDouble._pendingToolClick && compDouble._pendingToolClick.at], ['pen', 'pen', 7060], 'touch double: triple tap first press queues pending');
+      fireClick(compDouble, compDouble.btnPen, 7090, { pointerType: undefined });
+      fireTapDown(compDouble, compDouble.btnPen, 7200, 100, 100);
+      fireTapUp(compDouble, compDouble.btnPen, 7260, 100, 100);
+      eq([compDouble.tool, compDouble._pendingToolClick], ['erase', null], 'touch double: triple tap second press toggles once');
+      fireClick(compDouble, compDouble.btnPen, 7290, { pointerType: 'touch' });
+      fireTapDown(compDouble, compDouble.btnPen, 7400, 100, 100);
+      fireTapUp(compDouble, compDouble.btnPen, 7460, 100, 100);
+      eq([compDouble.tool, compDouble._pendingToolClick && compDouble._pendingToolClick.target, compDouble._pendingToolClick && compDouble._pendingToolClick.at], ['erase', 'pen', 7460], 'touch double: triple tap third press queues button selection');
+      fireClick(compDouble, compDouble.btnPen, 7490, { pointerType: undefined });
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 60);
+      eq([compDouble.tool, compDouble._pendingToolClick], ['pen', null], 'touch double: triple tap third press selects tapped pen after timeout');
+
+      fireTapDown(compDouble, compDouble.btnPen, 8000, 100, 100);
+      fireTapUp(compDouble, compDouble.btnPen, 8060, 100, 100);
+      eq([compDouble.tool, compDouble._pendingToolClick && compDouble._pendingToolClick.at], ['pen', 8060], 'touch double: boundary first tap queues pending');
+      fireClick(compDouble, compDouble.btnPen, 8090, { pointerType: undefined });
+      fireTapDown(compDouble, compDouble.btnPen, 8250, 100, 100);
+      const boundaryToken = compDouble._pendingToolClick && compDouble._pendingToolClick.token;
+      fireTapUp(compDouble, compDouble.btnPen, 8350, 100, 100);
+      eq([compDouble.tool, compDouble._pendingToolClick && compDouble._pendingToolClick.target, compDouble._pendingToolClick && compDouble._pendingToolClick.at], ['pen', 'pen', 8350], 'touch double: tap at exactly 290ms starts a new pending window');
+      ok(compDouble._pendingToolClick && compDouble._pendingToolClick.token !== boundaryToken, 'touch double: new pending window gets a fresh token');
+      ok(compDouble._pendingToolClickTimer !== 0, 'touch double: new pending window schedules a timer');
+      eq([guardAt(compDouble._toolTouchClickGuard), guardBtn(compDouble._toolTouchClickGuard, compDouble)], [8350, 'pen'], 'touch double: boundary second tap arms guard for the new window');
+      fireClick(compDouble, compDouble.btnPen, 8380, { pointerType: 'touch' });
+      eq([compDouble.tool, compDouble._pendingToolClick && compDouble._pendingToolClick.at], ['pen', 8350], 'touch double: guarded click does not disturb new pending window');
+      await wait(P.TOOL_TOUCH_DOUBLE_DELAY_MS + 60);
+      eq([compDouble.tool, compDouble._pendingToolClick, compDouble._pendingToolClickTimer], ['pen', null, 0], 'touch double: new pending window times out to tapped pen');
+      eq([compDouble.strokes.length, compDouble.history.length, compDouble._activePointerId], [0, 0, null], 'touch double: double taps never create strokes');
+      compDouble.destroy();
+
+      // 16) 0.7.0：默认笔尖粗细（2–24，默认 8）——组件优先级、当前组件不被设置变更打断、fallback 设置页滑杆
+      const wPath = '手写批注/w.json';
+      const wSrc = '课程笔记/P03 2-1 仪表与阀门.md';
+      const mkInitW = async (plugin, ann, path) => {
+        const c = new C.__internals.HandwritingComponent(plugin, hwImgMock, path || wPath, wSrc);
+        await c.init();
+        return c;
+      };
+
+      // 16a) 默认：无设置、新图 → 8；构造时滑杆即显示 8
+      const compW0 = mkHw(null);
+      eq([compW0.penWidth, compW0._hwSettings.defaultPenWidth, compW0.widthRange.value, compW0.widthValue.textContent], [8, 8, '8', '8'], 'default pen width: component defaults to 8');
+      eq([compW0.widthRange.min, compW0.widthRange.max, compW0.widthRange.step], ['2', '24', '1'], 'default pen width: width slider stays 2-24 step 1');
+      compW0.destroy();
+      const compW0b = await mkInitW({ store: mkStore(null) });
+      eq([compW0b.penWidth, compW0b.widthRange.value, compW0b.widthValue.textContent, compW0b._snapshot().penWidth], [8, '8', '8', 8], 'default pen width: fresh image with no settings opens at 8');
+      compW0b.destroy();
+
+      // 16b) 新图 / 无记录：使用 defaultPenWidth（含 getHwSettings 与 hwSettings 两种来源、边界与非法值）
+      const compW14 = await mkInitW({ store: mkStore(null), getHwSettings: () => ({ defaultPenWidth: 14 }) });
+      eq([compW14.penWidth, compW14.widthRange.value, compW14.widthValue.textContent, compW14._snapshot().penWidth], [14, '14', '14', 14], 'default pen width: new image uses getHwSettings default 14');
+      compW14.destroy();
+      const compW5 = await mkInitW({ store: mkStore(null), hwSettings: { defaultPenWidth: 5 } });
+      eq([compW5.penWidth, compW5.widthRange.value, compW5.widthValue.textContent], [5, '5', '5'], 'default pen width: new image uses hwSettings default 5');
+      compW5.destroy();
+      const compW24 = await mkInitW({ store: mkStore(null), getHwSettings: () => ({ defaultPenWidth: 24 }) });
+      eq([compW24.penWidth, compW24.widthRange.value], [24, '24'], 'default pen width: new image accepts boundary 24');
+      compW24.destroy();
+      const compW2 = await mkInitW({ store: mkStore(null), getHwSettings: () => ({ defaultPenWidth: 2 }) });
+      eq([compW2.penWidth, compW2.widthRange.value], [2, '2'], 'default pen width: new image accepts boundary 2');
+      compW2.destroy();
+      for (const [raw, expected, label] of [
+        [{ defaultPenWidth: 99 }, 24, 'over max clamps to 24'],
+        [{ defaultPenWidth: 1 }, 2, 'under min clamps to 2'],
+        [{ defaultPenWidth: 'abc' }, 8, 'non-numeric falls back to 8'],
+        [{ defaultPenWidth: null }, 8, 'null falls back to 8'],
+        [{}, 8, 'missing falls back to 8'],
+        [null, 8, 'null settings falls back to 8']
+      ]) {
+        const c = await mkInitW({ store: mkStore(null), getHwSettings: () => raw });
+        eq([c.penWidth, c.widthRange.value, c.widthValue.textContent], [expected, String(expected), String(expected)], 'default pen width: new image ' + label);
+        c.destroy();
+      }
+
+      // 16c) 0.7.1：只有手写板上有笔迹时才保留 ann.penWidth；空批注 / 空缓存一律用 defaultPenWidth
+      const wStroke = { color: 'black', width: 16, points: [[0, 0, 1], [10, 10, 1]] };
+      const compAnn1 = await mkInitW(
+        { store: mkStore({ version: 1, image: wPath, imageHeight: 1125, extraHeight: 0, penWidth: 16, strokes: [wStroke] }), getHwSettings: () => ({ defaultPenWidth: 14 }) },
+        null, wPath
+      );
+      eq([compAnn1.penWidth, compAnn1.widthRange.value, compAnn1.widthValue.textContent], [16, '16', '16'], 'default pen width: annotation with strokes keeps penWidth 16 over default 14');
+      compAnn1.destroy();
+      const compAnn2 = await mkInitW(
+        { store: mkStore({ version: 1, image: '手写批注/w2.json', imageHeight: 1125, extraHeight: 0, penWidth: 3, strokes: [wStroke] }), getHwSettings: () => ({ defaultPenWidth: 20 }) },
+        null, '手写批注/w2.json'
+      );
+      eq([compAnn2.penWidth, compAnn2.widthRange.value], [3, '3'], 'default pen width: annotation with strokes keeps penWidth 3 over default 20');
+      compAnn2.destroy();
+      const compAnnEmpty = await mkInitW(
+        { store: mkStore({ version: 1, image: '手写批注/w-empty.json', imageHeight: 1125, extraHeight: 0, penWidth: 20, strokes: [] }), getHwSettings: () => ({ defaultPenWidth: 12 }) },
+        null, '手写批注/w-empty.json'
+      );
+      eq([compAnnEmpty.penWidth, compAnnEmpty.widthRange.value, compAnnEmpty.widthValue.textContent], [12, '12', '12'], 'default pen width: previously opened empty annotation uses default 12');
+      compAnnEmpty.destroy();
+      const wCachePath = '手写批注/w-cache.json';
+      const emptyCacheStore = new C.__internals.AnnotationStore(null);
+      emptyCacheStore.cache.set(wCachePath, { version: 1, image: wCachePath, imageHeight: 1125, extraHeight: 0, penWidth: 20, strokes: [] });
+      const compAnnCache = await mkInitW({ store: emptyCacheStore, getHwSettings: () => ({ defaultPenWidth: 12 }) }, null, wCachePath);
+      eq([compAnnCache.penWidth, compAnnCache.widthRange.value, compAnnCache.widthValue.textContent], [12, '12', '12'], 'default pen width: empty cached annotation uses default 12');
+      compAnnCache.destroy();
+      const compAnnEmptyOld = await mkInitW(
+        { store: mkStore(P.parseAnnotation(JSON.stringify({ version: 1, image: '手写批注/w3.json', imageHeight: 1125, extraHeight: 0, penWidth: 8, strokes: [] }))), getHwSettings: () => ({ defaultPenWidth: 14 }) },
+        null, '手写批注/w3.json'
+      );
+      eq([compAnnEmptyOld.penWidth, compAnnEmptyOld.widthRange.value], [14, '14'], 'default pen width: legacy empty annotation record uses default 14');
+      compAnnEmptyOld.destroy();
+      const compAnnOld = await mkInitW(
+        { store: mkStore(P.parseAnnotation(JSON.stringify({ version: 1, image: '手写批注/w4.json', imageHeight: 1125, extraHeight: 0, strokes: [{ color: 'black', width: 8, points: [[0, 0], [50, 50]] }] }))), getHwSettings: () => ({ defaultPenWidth: 14 }) },
+        null, '手写批注/w4.json'
+      );
+      eq([compAnnOld.penWidth, compAnnOld.widthRange.value], [8, '8'], 'default pen width: legacy annotation with strokes keeps parsed 8');
+      compAnnOld.destroy();
+
+      // 16d) 0.7.1：空手写板的当前组件在默认值变更后立即采用新默认（含非法值归一化）
+      const compLive = mkHw({ store: null, getHwSettings: () => ({ defaultPenWidth: 8 }) });
+      compLive.widthRange.value = '16';
+      compLive.widthRange.fire('input', { target: compLive.widthRange });
+      eq([compLive.penWidth, compLive.widthValue.textContent], [16, '16'], 'default pen width: live component slider sets 16');
+      compLive.applyHwSettings({ defaultPenWidth: 20 });
+      eq([compLive.penWidth, compLive.widthRange.value, compLive.widthValue.textContent, compLive._hwSettings.defaultPenWidth], [20, '20', '20', 20], 'default pen width: empty live component adopts new default 20 immediately');
+      compLive.applyHwSettings({ defaultPenWidth: 4 });
+      eq([compLive.penWidth, compLive.widthRange.value, compLive.widthValue.textContent, compLive._hwSettings.defaultPenWidth], [4, '4', '4', 4], 'default pen width: empty live component follows repeated default change to 4');
+      for (const [raw, expected, label] of [
+        [{ defaultPenWidth: 99 }, 24, 'over max clamps to 24'],
+        [{ defaultPenWidth: 1 }, 2, 'under min clamps to 2'],
+        [{ defaultPenWidth: 'abc' }, 8, 'non-numeric falls back to 8'],
+        [{ defaultPenWidth: null }, 8, 'null falls back to 8']
+      ]) {
+        compLive.applyHwSettings(raw);
+        eq([compLive.penWidth, compLive.widthRange.value, compLive.widthValue.textContent, compLive._hwSettings.defaultPenWidth], [expected, String(expected), String(expected), expected], 'default pen width: empty live component normalizes ' + label);
+      }
+      compLive.destroy();
+
+      // 16e) fallback HwSettingTab：range 控件 + 可见数值 + 更新保存实时应用 + 边界/非法值 + 新建组件读到最新值
+      const sliderPlugin = Object.create(C.prototype);
+      sliderPlugin.components = new Set();
+      const sliderSaved = [];
+      const sliderApplied = [];
+      sliderPlugin.loadData = async () => ({ fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 9 });
+      sliderPlugin.saveData = async (d) => { sliderSaved.push(d); };
+      sliderPlugin.components.add({ applyHwSettings(raw) { sliderApplied.push(raw); } });
+      await sliderPlugin._loadHwSettings();
+      eq(sliderPlugin.getHwSettings(), { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 9 }, 'default pen width tab: plugin loads stored default 9');
+      const sliderTab = new C.__internals.HwSettingTab(null, sliderPlugin);
+      sliderTab.containerEl = hwDoc.createElement('div');
+      sliderTab.display();
+      const sliderKids = sliderTab.containerEl.children;
+      eq(sliderKids.length, 5, 'default pen width tab: heading plus four rows');
+      const sliderRow = sliderKids[4];
+      eq([sliderRow.getAttribute('data-setting'), sliderRow.children[0].textContent, sliderRow.children[1].textContent.length > 10, sliderRow.children.length], ['defaultPenWidth', '默认笔尖粗细', true, 3], 'default pen width tab: row shows name and description');
+      const sliderWrap = sliderRow.children[2];
+      eq([sliderWrap.className, sliderWrap.children.length], ['sn-hw-setting-slider', 2], 'default pen width tab: slider wrapper holds range and value');
+      const rangeEl = sliderWrap.children[0];
+      const rangeVal = sliderWrap.children[1];
+      eq([rangeEl.tagName, rangeEl.type, rangeEl.getAttribute('data-setting-range'), rangeEl.min, rangeEl.max, rangeEl.step, rangeEl.value], ['INPUT', 'range', 'defaultPenWidth', '2', '24', '1', '9'], 'default pen width tab: fallback range has limits and current value');
+      eq([rangeVal.tagName, rangeVal.className, rangeVal.getAttribute('data-setting-range-value'), rangeVal.textContent], ['SPAN', 'sn-hw-setting-range-value', 'defaultPenWidth', '9'], 'default pen width tab: visible value shows current 9');
+      ok(!!rangeEl.listener('input') && !!rangeEl.listener('change'), 'default pen width tab: range listens to input and change');
+      rangeEl.value = '14';
+      rangeEl.fire('input', {});
+      eq([sliderPlugin.getHwSettings().defaultPenWidth, sliderSaved.length, sliderApplied.length, rangeVal.textContent, rangeEl.value], [14, 1, 1, '14', '14'], 'default pen width tab: dragging range to 14 saves and applies once');
+      eq(sliderSaved[0], { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 14 }, 'default pen width tab: saveData receives defaultPenWidth 14');
+      eq(sliderApplied[0], sliderSaved[0], 'default pen width tab: components receive new defaultPenWidth');
+      rangeEl.fire('change', {});
+      eq([sliderSaved.length, sliderApplied.length], [1, 1], 'default pen width tab: unchanged change event does not save again');
+      rangeEl.value = '24';
+      rangeEl.fire('input', {});
+      eq([sliderPlugin.getHwSettings().defaultPenWidth, rangeVal.textContent, rangeEl.value], [24, '24', '24'], 'default pen width tab: range boundary 24');
+      rangeEl.value = '2';
+      rangeEl.fire('change', {});
+      eq([sliderPlugin.getHwSettings().defaultPenWidth, rangeVal.textContent, rangeEl.value], [2, '2', '2'], 'default pen width tab: range boundary 2');
+      rangeEl.value = '99';
+      rangeEl.fire('input', {});
+      eq([sliderPlugin.getHwSettings().defaultPenWidth, rangeVal.textContent, rangeEl.value, sliderSaved[sliderSaved.length - 1].defaultPenWidth], [24, '24', '24', 24], 'default pen width tab: range over max clamps and saves 24');
+      rangeEl.value = '1';
+      rangeEl.fire('change', {});
+      eq([sliderPlugin.getHwSettings().defaultPenWidth, rangeVal.textContent, rangeEl.value], [2, '2', '2'], 'default pen width tab: range under min clamps to 2');
+      eq([sliderSaved.length, sliderApplied.length], [5, 5], 'default pen width tab: each real change saved and applied once');
+      sliderTab.display();
+      const rangeEl2 = sliderTab.containerEl.children[4].children[2].children[0];
+      const rangeVal2 = sliderTab.containerEl.children[4].children[2].children[1];
+      eq([rangeEl2.value, rangeVal2.textContent], ['2', '2'], 'default pen width tab: re-render shows latest saved value');
+      rangeEl2.value = 'abc';
+      rangeEl2.fire('input', {});
+      eq([sliderPlugin.getHwSettings().defaultPenWidth, rangeVal2.textContent, rangeEl2.value, sliderSaved.length], [2, '2', '2', 5], 'default pen width tab: invalid raw value keeps current value without saving');
+      const compAfter = await mkInitW({ store: mkStore(null), getHwSettings: () => sliderPlugin.getHwSettings() }, null, '手写批注/w-after.json');
+      eq([compAfter.penWidth, compAfter.widthRange.value, compAfter.widthValue.textContent], [2, '2', '2'], 'default pen width tab: component mounted after save reads latest value 2');
+      compAfter.destroy();
+      sliderPlugin.updateHwSettings({ defaultPenWidth: 13 });
+      const compAfter2 = new C.__internals.HandwritingComponent({ store: mkStore(null), getHwSettings: () => sliderPlugin.getHwSettings() }, hwImgMock, '手写批注/w-after2.json', wSrc);
+      eq(compAfter2.penWidth, 13, 'default pen width tab: constructor immediately reads newly saved default 13');
+      compAfter2.destroy();
+
+      // 17) 0.7.1：空手写板用 defaultPenWidth（不强制保存旧文件）；有笔迹或书写中不被设置变更改宽；撤销/清空/擦除最后一笔恢复默认
+      const liveSaveCalls = [];
+      const liveStore = {
+        load: async () => ({ version: 1, image: '手写批注/w-nosave.json', imageHeight: 1125, extraHeight: 0, penWidth: 20, strokes: [] }),
+        scheduleSave(p, getData) { liveSaveCalls.push(getData()); },
+        flush() {}, setStatusCallback() {}, clearStatusCallback() {}
+      };
+      const compLiveSave = await mkInitW({ store: liveStore, getHwSettings: () => ({ defaultPenWidth: 12 }) }, null, '手写批注/w-nosave.json');
+      eq([compLiveSave.penWidth, compLiveSave.widthRange.value, compLiveSave.widthValue.textContent, liveSaveCalls.length], [12, '12', '12', 0], 'default pen width: empty annotation opened with default 12 does not schedule a save');
+      compLiveSave.applyHwSettings({ defaultPenWidth: 15 });
+      eq([compLiveSave.penWidth, compLiveSave.widthRange.value, compLiveSave.widthValue.textContent, liveSaveCalls.length], [15, '15', '15', 0], 'default pen width: applying new default updates empty board without saving');
+      compLiveSave.destroy();
+
+      const compWithStrokes = await mkInitW(
+        { store: mkStore({ version: 1, image: '手写批注/w-strokes.json', imageHeight: 1125, extraHeight: 0, penWidth: 16, strokes: [wStroke] }), getHwSettings: () => ({ defaultPenWidth: 10 }) },
+        null, '手写批注/w-strokes.json'
+      );
+      compWithStrokes.applyHwSettings({ defaultPenWidth: 5 });
+      eq([compWithStrokes.penWidth, compWithStrokes.widthRange.value, compWithStrokes.widthValue.textContent, compWithStrokes._hwSettings.defaultPenWidth], [16, '16', '16', 5], 'default pen width: board with strokes keeps its width when default changes');
+      compWithStrokes.destroy();
+
+      const compWriting = mkHw({ store: null, getHwSettings: () => ({ defaultPenWidth: 8 }) });
+      compWriting.penWidth = 16;
+      compWriting._syncWidthUi();
+      compWriting._currentStroke = { color: 'black', width: 16, points: [[0, 0, 1]] };
+      compWriting._activePointerId = 7;
+      compWriting.applyHwSettings({ defaultPenWidth: 22 });
+      eq([compWriting.penWidth, compWriting._hwSettings.defaultPenWidth], [16, 22], 'default pen width: active stroke keeps width when default changes');
+      compWriting._currentStroke = null;
+      compWriting.applyHwSettings({ defaultPenWidth: 19 });
+      eq([compWriting.penWidth, compWriting._hwSettings.defaultPenWidth], [16, 19], 'default pen width: active pointer keeps width when default changes');
+      compWriting._activePointerId = null;
+      compWriting.applyHwSettings({ defaultPenWidth: 19 });
+      eq([compWriting.penWidth, compWriting.widthRange.value, compWriting.widthValue.textContent], [19, '19', '19'], 'default pen width: board becomes editable-pen default once pointer ends');
+      compWriting.destroy();
+
+      const compStrokeOnly = mkHw({ store: null, getHwSettings: () => ({ defaultPenWidth: 8 }) });
+      compStrokeOnly._currentStroke = { color: 'black', width: 16, points: [[0, 0, 1]] };
+      compStrokeOnly.applyHwSettings({ defaultPenWidth: 16 });
+      eq([compStrokeOnly.penWidth, compStrokeOnly.widthRange.value, compStrokeOnly._hwSettings.defaultPenWidth], [8, '8', 16], 'default pen width: currentStroke alone also blocks default overwrite');
+      compStrokeOnly.destroy();
+
+      const compUndo = mkHw({ store: null, getHwSettings: () => ({ defaultPenWidth: 8 }) });
+      compUndo.widthRange.value = '16';
+      compUndo.widthRange.fire('input', { target: compUndo.widthRange });
+      compUndo.strokes.push({ color: 'black', width: 16, points: [[0, 0, 1], [10, 0, 1]] });
+      compUndo.history.push({ type: 'add', stroke: compUndo.strokes[0] });
+      compUndo._undo();
+      eq([compUndo.strokes.length, compUndo.penWidth, compUndo.widthRange.value, compUndo.widthValue.textContent, compUndo._snapshot().penWidth], [0, 8, '8', '8', 8], 'default pen width: undo to zero strokes restores default 8');
+      compUndo.destroy();
+
+      const compClear = await mkInitW(
+        { store: mkStore({ version: 1, image: '手写批注/w-clear.json', imageHeight: 1125, extraHeight: 0, penWidth: 20, strokes: [wStroke] }), getHwSettings: () => ({ defaultPenWidth: 12 }) },
+        null, '手写批注/w-clear.json'
+      );
+      eq(compClear.penWidth, 20, 'default pen width: board with stroke opens at 20 before clear');
+      const winDesc17 = Object.getOwnPropertyDescriptor(global, 'window');
+      try {
+        Object.defineProperty(global, 'window', { value: { confirm: () => true }, configurable: true, writable: true });
+        compClear._clear();
+        eq([compClear.strokes.length, compClear.penWidth, compClear.widthRange.value, compClear.widthValue.textContent, compClear._snapshot().penWidth], [0, 12, '12', '12', 12], 'default pen width: clear restores default 12');
+        compClear._undo();
+        eq(compClear.strokes.length, 1, 'default pen width: undo clear restores stroke');
+      } finally {
+        if (winDesc17) Object.defineProperty(global, 'window', winDesc17);
+        else delete global.window;
+      }
+      compClear.destroy();
+
+      const compErase = await mkInitW(
+        { store: mkStore({ version: 1, image: '手写批注/w-erase.json', imageHeight: 1125, extraHeight: 0, penWidth: 20, strokes: [{ color: 'black', width: 8, points: [[0, 0], [100, 0]] }] }), getHwSettings: () => ({ defaultPenWidth: 12 }) },
+        null, '手写批注/w-erase.json'
+      );
+      eq(compErase.penWidth, 20, 'default pen width: board with stroke opens at 20 before erase');
+      eq(compErase._eraseAt({ x: 50, y: 2 }), true, 'default pen width: erase last stroke hits');
+      eq([compErase.strokes.length, compErase.penWidth, compErase.widthRange.value, compErase.widthValue.textContent], [0, 12, '12', '12'], 'default pen width: erasing last stroke restores default 12');
+      compErase.destroy();
     } finally {
       restoreGlobal('document', docDesc);
+    }
+  }
+
+  /* ---------- 0.7.0：原生 HwSettingTab slider（桩 obsidian.Setting） ---------- */
+  {
+    const Module = require('node:module');
+    const mainPath = require.resolve('../assets/study-notes-enhanced/main.js');
+    const cachedMain = require.cache[mainPath];
+    const origLoad = Module._load;
+    const nativeSettings = [];
+    class FakeSetting {
+      constructor(containerEl) {
+        this.containerEl = containerEl;
+        this.controlEl = null;
+        this.settingName = '';
+        this.settingDesc = '';
+        this.sliders = [];
+        this.toggles = 0;
+        this.dropdowns = 0;
+        nativeSettings.push(this);
+      }
+      setName(n) { this.settingName = n; return this; }
+      setDesc(d) { this.settingDesc = d; return this; }
+      addToggle(cb) {
+        const rec = { values: [], changes: [] };
+        cb({ setValue(v) { rec.values.push(v); return this; }, onChange(fn) { rec.changes.push(fn); return this; } });
+        this.toggles++;
+        return this;
+      }
+      addDropdown(cb) {
+        const rec = { options: [], changes: [] };
+        cb({
+          addOption(v, l) { rec.options.push([v, l]); return this; },
+          setValue(v) { rec.value = v; return this; },
+          onChange(fn) { rec.changes.push(fn); return this; }
+        });
+        this.dropdowns++;
+        return this;
+      }
+      addSlider(cb) {
+        const rec = { limits: null, value: null, dynamicTooltip: false, changes: [] };
+        const slider = {
+          setLimits(min, max, step) { rec.limits = [min, max, step]; return this; },
+          setValue(v) { rec.value = v; return this; },
+          setDynamicTooltip() { rec.dynamicTooltip = true; return this; },
+          onChange(fn) { rec.changes.push(fn); return this; }
+        };
+        cb(slider);
+        this.sliders.push(rec);
+        return this;
+      }
+    }
+    class FakePluginSettingTab {
+      constructor(app, plugin) { this.app = app; this.plugin = plugin; this.containerEl = null; }
+    }
+    Module._load = function (request) {
+      if (request === 'obsidian') return { Setting: FakeSetting, PluginSettingTab: FakePluginSettingTab };
+      return origLoad.apply(this, arguments);
+    };
+    try {
+      delete require.cache[mainPath];
+      const C2 = require('../assets/study-notes-enhanced/main.js');
+      ok(C2 !== C, 'native tab: fresh module instance loaded with obsidian stub');
+      const nativeSaved = [];
+      const nativeApplied = [];
+      const nativePlugin = {
+        hwSettings: C2.__pure.normalizeHwSettings({ defaultPenWidth: 12 }),
+        components: new Set([{ applyHwSettings(raw) { nativeApplied.push(raw); } }]),
+        getHwSettings() { return C2.__pure.normalizeHwSettings(this.hwSettings); },
+        updateHwSettings(patch) {
+          this.hwSettings = C2.__pure.normalizeHwSettings(Object.assign({}, this.getHwSettings(), patch || {}));
+          const snap = this.getHwSettings();
+          for (const c of Array.from(this.components)) c.applyHwSettings(snap);
+          nativeSaved.push(snap);
+          return snap;
+        }
+      };
+      const nativeTab = new C2.__internals.HwSettingTab(null, nativePlugin);
+      nativeTab.containerEl = { empty() {} };
+      nativeTab.display();
+      eq(nativeSettings.length, 4, 'native tab: renders four settings');
+      eq(nativeSettings.map((x) => x.settingName), ['手指点击反复切换', '手指触发方式', '显示清空按钮', '默认笔尖粗细'], 'native tab: setting names include default pen width');
+      eq(nativeSettings.map((x) => [x.toggles, x.dropdowns, x.sliders.length]), [[1, 0, 0], [0, 1, 0], [1, 0, 0], [0, 0, 1]], 'native tab: existing controls keep their widget types and new setting uses slider');
+      const sliderRec = nativeSettings[3].sliders[0];
+      eq(sliderRec.limits, [2, 24, 1], 'native tab: slider limits 2-24 step 1');
+      eq(sliderRec.value, 12, 'native tab: slider starts from stored default 12');
+      eq(sliderRec.dynamicTooltip, true, 'native tab: slider uses setDynamicTooltip');
+      eq(sliderRec.changes.length, 1, 'native tab: slider registers one onChange');
+      sliderRec.changes[0](18);
+      eq(nativePlugin.getHwSettings().defaultPenWidth, 18, 'native tab: slider onChange saves new default 18');
+      eq([nativeSaved.length, nativeApplied.length], [1, 1], 'native tab: slider change saves and applies once');
+      eq(nativeSaved[0], { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 18 }, 'native tab: saved payload contains new defaultPenWidth');
+      eq(nativeApplied[0], nativeSaved[0], 'native tab: components receive native slider update');
+      sliderRec.changes[0]('99');
+      eq(nativePlugin.getHwSettings().defaultPenWidth, 24, 'native tab: slider value over max clamps to 24');
+      sliderRec.changes[0]('1');
+      eq(nativePlugin.getHwSettings().defaultPenWidth, 2, 'native tab: slider value under min clamps to 2');
+      sliderRec.changes[0]('abc');
+      eq(nativePlugin.getHwSettings().defaultPenWidth, 2, 'native tab: invalid slider value keeps current default');
+      eq([nativeSaved.length, nativeApplied.length], [3, 3], 'native tab: each valid slider change saves and applies once');
+      nativeTab.display();
+      eq(nativeSettings.length, 8, 'native tab: second display rebuilds four settings');
+      eq(nativeSettings[7].sliders[0].value, 2, 'native tab: re-rendered slider reflects latest saved value');
+      eq(nativePlugin.getHwSettings().defaultPenWidth, 2, 'native tab: plugin settings expose latest native slider value');
+    } finally {
+      Module._load = origLoad;
+      if (cachedMain) require.cache[mainPath] = cachedMain;
+      else delete require.cache[mainPath];
+    }
+  }
+
+  /* ---------- 0.6.0：插件级设置注册、存储、实时应用与命令 ---------- */
+  {
+    const docDesc = Object.getOwnPropertyDescriptor(global, 'document');
+    const moDesc = Object.getOwnPropertyDescriptor(global, 'MutationObserver');
+    const restoreGlobal = (name, desc) => {
+      if (desc) Object.defineProperty(global, name, desc);
+      else delete global[name];
+    };
+    const origInfo = console.info;
+    const infoLog = [];
+    console.info = (...args) => { infoLog.push(args.join(' ')); };
+    const listeners = [];
+    const miniDoc = {
+      visibilityState: 'visible',
+      body: { nodeType: 1, tagName: 'BODY' },
+      addEventListener(type, fn, opts) { listeners.push({ type, fn, opts }); },
+      removeEventListener(type, fn) {
+        for (let i = listeners.length - 1; i >= 0; i--) {
+          if (listeners[i].type === type && listeners[i].fn === fn) listeners.splice(i, 1);
+        }
+      }
+    };
+    const wsRefs = new Set();
+    const ws = {
+      on(evt, fn) { const ref = { evt, fn }; wsRefs.add(ref); return ref; },
+      offref(ref) { wsRefs.delete(ref); },
+      getLeavesOfType() { return []; },
+      iterateAllLeaves() {},
+      onLayoutReady() {}
+    };
+    const mkPlugin = async (opts) => {
+      const o = opts || {};
+      const plugin = Object.create(C.prototype);
+      plugin.app = { workspace: ws, vault: { getAbstractFileByPath: () => null } };
+      plugin.manifest = o.manifest !== undefined ? o.manifest : { id: 'study-notes-enhanced' };
+      plugin.tabs = [];
+      plugin.cmds = [];
+      plugin.registered = [];
+      plugin.saved = [];
+      plugin.loadData = async () => {
+        if (o.loadError) throw new Error('load fail');
+        return o.stored !== undefined ? o.stored : null;
+      };
+      plugin.saveData = async (d) => { plugin.saved.push(d); };
+      plugin.addSettingTab = (t) => { plugin.tabs.push(t); };
+      plugin.addCommand = (c) => { plugin.cmds.push(c); };
+      plugin.register = (fn) => { plugin.registered.push(fn); };
+      plugin._installHandwritingWatchers = () => {};
+      await plugin.onload();
+      if (plugin._hwLateTimer) { clearTimeout(plugin._hwLateTimer); plugin._hwLateTimer = null; }
+      return plugin;
+    };
+    const defaults = { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 };
+
+    try {
+      global.document = miniDoc;
+      global.MutationObserver = class { observe() {} disconnect() {} takeRecords() { return []; } };
+
+      // 14a) onload 注册设置页、命令，默认设置
+      const p1 = await mkPlugin({});
+      eq(p1.getHwSettings(), defaults, 'plugin settings: defaults when no stored data');
+      eq(p1.hwSettings, defaults, 'plugin settings: hwSettings normalized on load');
+      eq(p1.tabs.length, 1, 'plugin settings: one setting tab registered');
+      ok(p1.tabs[0] instanceof C.__internals.HwSettingTab, 'plugin settings: registered tab is HwSettingTab');
+      eq([p1.tabs[0].plugin === p1, p1.tabs[0].app === p1.app], [true, true], 'plugin settings: tab bound to plugin and app');
+      eq(p1.cmds.map((c) => c.id), ['rescan-handwriting', 'open-handwriting-settings'], 'plugin settings: commands registered including open settings');
+      eq(p1.cmds.map((c) => c.name), ['重新扫描截图手写', '打开手写设置'], 'plugin settings: command names');
+      eq([typeof p1.cmds[0].callback, typeof p1.cmds[1].callback], ['function', 'function'], 'plugin settings: commands have callbacks');
+      eq(p1.registered.length, 1, 'plugin settings: onload registers cleanup callback');
+
+      // 14b) 读取已有设置 / 非法值归一化 / 读取失败回退
+      const p2 = await mkPlugin({ stored: { fingerClickToggle: false, touchTrigger: 'double', showClearButton: true } });
+      eq(p2.getHwSettings(), { fingerClickToggle: false, touchTrigger: 'double', showClearButton: true, defaultPenWidth: 8 }, 'plugin settings: stored values loaded on onload');
+      const p3 = await mkPlugin({ stored: { fingerClickToggle: 1, touchTrigger: 'quadruple', showClearButton: 'yes' } });
+      eq(p3.getHwSettings(), defaults, 'plugin settings: invalid stored values normalize to defaults');
+      const p4 = await mkPlugin({ loadError: true });
+      eq(p4.getHwSettings(), defaults, 'plugin settings: loadData failure falls back to defaults');
+      const p5 = await mkPlugin({ stored: { defaultPenWidth: 16 } });
+      eq(p5.getHwSettings(), { fingerClickToggle: true, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 16 }, 'plugin settings: stored defaultPenWidth 16 loaded on onload with defaults for other keys');
+      const p6 = await mkPlugin({ stored: { defaultPenWidth: 99 } });
+      eq(p6.getHwSettings().defaultPenWidth, 24, 'plugin settings: stored defaultPenWidth over max clamps on load');
+
+      // 14c) updateHwSettings：合并、实时应用现有组件、saveData 写入
+      const applied = [];
+      p1.components.add({ applyHwSettings() { throw new Error('bad component'); } });
+      p1.components.add({ notAComponent: true });
+      p1.components.add({ applyHwSettings(raw) { applied.push(raw); } });
+      const r1 = p1.updateHwSettings({ showClearButton: true });
+      eq(r1, { fingerClickToggle: true, touchTrigger: 'single', showClearButton: true, defaultPenWidth: 8 }, 'plugin settings: updateHwSettings merges patch');
+      eq(p1.getHwSettings(), r1, 'plugin settings: getHwSettings reflects update');
+      eq(p1.saved.length, 1, 'plugin settings: update saves once');
+      eq(p1.saved[0], r1, 'plugin settings: saved payload equals updated settings');
+      eq(Object.keys(p1.saved[0]).sort(), ['defaultPenWidth', 'fingerClickToggle', 'showClearButton', 'touchTrigger'], 'plugin settings: saved payload has exactly four keys');
+      eq(applied.length, 1, 'plugin settings: healthy components updated despite failing neighbour');
+      eq(applied[0], r1, 'plugin settings: components receive updated settings');
+      const r2 = p1.updateHwSettings({ fingerClickToggle: false, touchTrigger: 'double' });
+      eq(r2, { fingerClickToggle: false, touchTrigger: 'double', showClearButton: true, defaultPenWidth: 8 }, 'plugin settings: partial patch keeps untouched keys');
+      eq([p1.saved.length, applied.length], [2, 2], 'plugin settings: second update saves and applies once');
+      const r3 = p1.updateHwSettings({ touchTrigger: 'nope', showClearButton: 'x' });
+      eq(r3, { fingerClickToggle: false, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 8 }, 'plugin settings: invalid patch falls back to defaults');
+      const r4 = p1.updateHwSettings(null);
+      eq(r4, r3, 'plugin settings: null patch keeps current settings');
+      eq(p1.saved.length, 4, 'plugin settings: every update call persists');
+      const r5 = p1.updateHwSettings({ defaultPenWidth: 14 });
+      eq(r5, { fingerClickToggle: false, touchTrigger: 'single', showClearButton: false, defaultPenWidth: 14 }, 'plugin settings: updateHwSettings stores defaultPenWidth 14');
+      eq([p1.saved.length, p1.saved[p1.saved.length - 1].defaultPenWidth], [5, 14], 'plugin settings: defaultPenWidth persisted by saveData');
+      eq(p1.updateHwSettings({ defaultPenWidth: 99 }).defaultPenWidth, 24, 'plugin settings: defaultPenWidth over max clamps to 24 on save');
+      eq(p1.updateHwSettings({ defaultPenWidth: 1 }).defaultPenWidth, 2, 'plugin settings: defaultPenWidth under min clamps to 2 on save');
+      eq(p1.updateHwSettings({ defaultPenWidth: 'abc' }).defaultPenWidth, 8, 'plugin settings: invalid defaultPenWidth falls back to 8 on save');
+      eq(p1.getHwSettings().defaultPenWidth, 8, 'plugin settings: getHwSettings reports normalized defaultPenWidth');
+
+      // 14d) 命令面板「打开手写设置」：有 setting API 直接打开，无 API 时提示
+      const calls = { open: 0, tabs: [] };
+      p1.app.setting = {
+        open() { calls.open++; },
+        openTabById(id) { calls.tabs.push(id); }
+      };
+      const infoBefore = infoLog.length;
+      p1.cmds[1].callback();
+      eq([calls.open, calls.tabs], [1, ['study-notes-enhanced']], 'plugin settings: open settings command opens plugin tab');
+      eq(infoLog.length, infoBefore, 'plugin settings: no fallback notice when setting API available');
+      delete p1.app.setting;
+      p1.cmds[1].callback();
+      eq(calls.open, 1, 'plugin settings: without setting API does not attempt open');
+      eq(infoLog.length, infoBefore + 1, 'plugin settings: without setting API logs one notice');
+      ok(infoLog[infoLog.length - 1].indexOf('设置') >= 0 && infoLog[infoLog.length - 1].indexOf('Study Notes Enhanced') >= 0, 'plugin settings: notice tells user where to find settings');
+      p1.app.setting = {
+        open() { calls.open++; },
+        openTabById(id) { calls.tabs.push(id); }
+      };
+      eq(p1.openHandwritingSettings(), true, 'plugin settings: openHandwritingSettings reports success');
+      eq([calls.open, calls.tabs.length], [2, 2], 'plugin settings: openHandwritingSettings re-opens tab');
+      p1.manifest = null;
+      eq(p1.openHandwritingSettings(), true, 'plugin settings: openHandwritingSettings works without manifest id');
+      eq([calls.open, calls.tabs.length], [3, 2], 'plugin settings: missing manifest id skips openTabById');
+
+      // 14e) 清理
+      for (const p of [p1, p2, p3, p4, p5, p6]) p._cleanup();
+      eq(wsRefs.size, 0, 'plugin settings: cleanup releases workspace refs');
+      ok(p1._cleanedUp && p2._cleanedUp && p3._cleanedUp && p4._cleanedUp && p5._cleanedUp && p6._cleanedUp, 'plugin settings: cleanup marks plugins cleaned');
+      eq([p1.graphHighlighter, p2.graphHighlighter, p3.graphHighlighter, p4.graphHighlighter, p5.graphHighlighter, p6.graphHighlighter], [null, null, null, null, null, null], 'plugin settings: cleanup destroys graph highlighter');
+    } finally {
+      console.info = origInfo;
+      restoreGlobal('document', docDesc);
+      restoreGlobal('MutationObserver', moDesc);
     }
   }
 

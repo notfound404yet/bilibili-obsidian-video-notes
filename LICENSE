@@ -2,7 +2,7 @@
 
 本仓库采用 **MIT AND Apache-2.0**：
 
-- 原创 Skill、安装脚本和 Study Notes Enhanced：MIT，见下方 MIT License 原文。
+- 原创 Skill、安装脚本、Study Notes Enhanced 和 Study AI Assistant：MIT，见下方 MIT License 原文。
 - `vendor/bilibili-video` 及上游 Sense Now 组件：Apache-2.0，见 `vendor/bilibili-video/LICENSE` 和 `vendor/bilibili-video/NOTICE`。
 
 MIT License 仅适用于本仓库原创部分，不改变上游组件的许可证。

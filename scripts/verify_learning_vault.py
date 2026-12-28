@@ -302,8 +302,8 @@ SUMMARY_KIND = "章节总结"
 SUMMARY_TITLE = "本章思维导图"
 SUMMARY_CONCLUSION_HEADING = "核心结论"
 SUMMARY_IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".avif")
-EXPECTED_DOC_PLUGIN_VERSION = "0.4.2"
-REQUIRED_PLUGIN_VERSION = "0.4.2"
+EXPECTED_DOC_PLUGIN_VERSION = "0.7.1"
+REQUIRED_PLUGIN_VERSION = "0.7.1"
 DEFAULT_EXTRA_HEIGHT = 0
 ANNOTATION_DIR = "手写批注"
 ANNOTATION_COLORS = {"black", "red", "blue"}
@@ -316,7 +316,11 @@ CANVAS_CARD_W = 440
 CANVAS_CARD_H_MIN = 180
 CANVAS_CARD_H_MAX = 900
 CANVAS_WIKILINK_RE = re.compile(r"\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]")
-OLD_DOC_PHRASES = ("0.2.0", "0.3.1", "0.4.0", "0.4.1", "Live Preview 都可用", "Live Preview 截图手写", "打开 ↗", "文件节点", "新标签")
+OLD_DOC_PHRASES = ("0.2.0", "0.3.1", "0.4.0", "0.4.1", "0.4.2", "0.5.0", "0.5.1", "Live Preview 都可用", "Live Preview 截图手写", "打开 ↗", "文件节点", "新标签")
+# study-ai-assistant 现行版本号（0.2.0 起）是合法引用，检查 study-notes-enhanced 旧版本文案前先剔除 AI 插件现行版本引用（不豁免其它旧版本号）
+# 1.6.0 起 study-notes-enhanced 为 0.5.1、study-ai-assistant 为 0.6.0；1.7.0 起 study-ai-assistant 为 0.7.0，1.7.1 起为 0.7.1，1.8.0 起 study-notes-enhanced 为 0.6.0（study-ai-assistant 仍为 0.7.1），0.5.0 与 0.5.1 已列入旧文案清单；剔除逻辑只在 AI 现行版本号进入旧文案清单时生效
+REQUIRED_AI_PLUGIN_VERSION = "0.7.1"
+AI_PLUGIN_VERSION_MENTION_RE = re.compile(r"study-ai-assistant[^\n]{0,16}" + re.escape(REQUIRED_AI_PLUGIN_VERSION))
 PLUGIN_POSITIVE_KEYWORDS = (
     ("penWidth", "0.4.2 笔尖粗细 penWidth"),
     ("sanitizePenWidth", "0.4.2 笔尖粗细上限 24"),
@@ -327,8 +331,30 @@ PLUGIN_POSITIVE_KEYWORDS = (
     ("contenteditable", "0.4.2 手写层 contenteditable 隔离"),
     ("知识地图/knowledge_graph.json", "Pxx 联动高亮读取 vault 图谱数据"),
     ("重新扫描截图手写", "手写主动扫描的命令入口"),
+    ("fingerClickToggle", "0.6.0 手指轻点反复切换开关"),
+    ("touchTrigger", "0.6.0 手指触发方式 single/double"),
+    ("TOOL_TOUCH_DOUBLE_DELAY_MS", "0.6.0 双击触发等待窗口"),
+    ("showClearButton", "0.6.0 清空按钮默认隐藏"),
+    ("HwSettingTab", "0.6.0 原生手写设置页"),
+    ("打开手写设置", "0.6.0 打开手写设置命令"),
+    ("defaultPenWidth", "0.7.0 默认笔尖粗细设置"),
 )
 PLUGIN_FORBIDDEN_KEYWORDS = ("CanvasFileNavigator", "sn-canvas-open-btn", "openFile", "expectLivePreview")
+
+REQUIRED_AI_PLUGIN_ID = "study-ai-assistant"
+AI_PLUGIN_POSITIVE_KEYWORDS = (
+    (("chat/completions",), "OpenAI 兼容 chat/completions 请求"),
+    (("requestUrl",), "Obsidian requestUrl 网络请求"),
+    (("secretStorage",), "API Key 存入设备安全存储 secretStorage（不写 data.json）"),
+    (("MarkdownRenderer",), "回答使用 MarkdownRenderer 渲染"),
+    (("data:image", "base64,"), "截图以 Data URL 多模态发送"),
+    (("snapdom",), "页面渲染截图（SnapDOM 单一路径）"),
+    (("excludeMode",), "页面渲染截图排除助手面板（excludeMode）"),
+    (("data-saia-root",), "页面渲染截图忽略助手根节点（data-saia-root）"),
+    (("maxSide",), "页面渲染截图分辨率上限（maxSide / maxPixels）"),
+)
+AI_PLUGIN_MANIFEST_FORBIDDEN_FIELDS = ("apiKey", "api_key", "secret", "secretKey", "token")
+AI_PLUGIN_EMBEDDED_KEY_RE = re.compile(r"sk-[A-Za-z0-9_-]{20,}")
 
 
 def _is_num(v) -> bool:
@@ -1301,8 +1327,10 @@ def main() -> int:
     for mf in [p for p in (ov_doc, use_doc, guide, kguide) if p.is_file()]:
         mtext = mf.read_text(encoding="utf-8", errors="replace")
         mrel = rel_posix(mf, vault)
+        old_probe_text = AI_PLUGIN_VERSION_MENTION_RE.sub("", mtext)
         for phrase in OLD_DOC_PHRASES:
-            rep.add(cat, phrase not in mtext, f"{mrel} 仍含旧版本文案: {phrase}")
+            probe_text = old_probe_text if phrase == REQUIRED_AI_PLUGIN_VERSION else mtext
+            rep.add(cat, phrase not in probe_text, f"{mrel} 仍含旧版本文案: {phrase}")
 
     # ------------------------------------------------- no embedded graph blocks
     cat = "no-embedded-graph"
@@ -1559,7 +1587,7 @@ def main() -> int:
             rep.add(cat, True)
         except Exception as e:
             rep.fail(cat, f"community-plugins.json 解析失败: {e}")
-    for pid, need_license in (("video-notes", True), ("study-notes-enhanced", False)):
+    for pid, need_license in (("video-notes", True), ("study-notes-enhanced", False), (REQUIRED_AI_PLUGIN_ID, False)):
         pdir = vault / ".obsidian/plugins" / pid
         man_p = pdir / "manifest.json"
         if not man_p.is_file():
@@ -1575,6 +1603,12 @@ def main() -> int:
                         rep.add(cat, man.get("version") == REQUIRED_PLUGIN_VERSION,
                                 f"插件 {pid} manifest.version={man.get('version')!r} 应为 {REQUIRED_PLUGIN_VERSION}")
                         rep.add(cat, isinstance(man.get("minAppVersion"), str) and bool(man["minAppVersion"].strip()), f"插件 {pid} manifest.minAppVersion 不能为空")
+                    elif pid == REQUIRED_AI_PLUGIN_ID:
+                        rep.add(cat, man.get("version") == REQUIRED_AI_PLUGIN_VERSION,
+                                f"插件 {pid} manifest.version={man.get('version')!r} 应为 {REQUIRED_AI_PLUGIN_VERSION}")
+                        rep.add(cat, isinstance(man.get("minAppVersion"), str) and bool(man["minAppVersion"].strip()), f"插件 {pid} manifest.minAppVersion 不能为空")
+                        leaked = [k for k in AI_PLUGIN_MANIFEST_FORBIDDEN_FIELDS if k in man]
+                        rep.add(cat, not leaked, f"插件 {pid} manifest 不得包含密钥字段: {', '.join(leaked)}")
             except Exception as e:
                 rep.fail(cat, f"插件 {pid} manifest 解析失败: {e}")
         files = ("main.js", "styles.css", "LICENSE") if need_license else ("main.js", "styles.css")
@@ -1590,8 +1624,16 @@ def main() -> int:
             if css_p.is_file():
                 css_text = css_p.read_text(encoding="utf-8", errors="replace")
                 rep.add(cat, "sn-hw-width" in css_text, "插件 study-notes-enhanced styles.css 缺少粗细滑杆样式: sn-hw-width")
+                rep.add(cat, "sn-hw-clear-hidden" in css_text, "插件 study-notes-enhanced styles.css 缺少默认隐藏清空按钮样式: sn-hw-clear-hidden")
                 for kw in PLUGIN_FORBIDDEN_KEYWORDS:
                     rep.add(cat, kw not in css_text, f"插件 study-notes-enhanced styles.css 不应再含旧 Canvas 跳转样式: {kw}")
+        if pid == REQUIRED_AI_PLUGIN_ID and (pdir / "main.js").is_file():
+            main_text = (pdir / "main.js").read_text(encoding="utf-8", errors="replace")
+            for kws, desc in AI_PLUGIN_POSITIVE_KEYWORDS:
+                rep.add(cat, any(kw in main_text for kw in kws),
+                        f"插件 {pid} main.js 缺少{desc}: {' / '.join(kws)}")
+            rep.add(cat, AI_PLUGIN_EMBEDDED_KEY_RE.search(main_text) is None,
+                    f"插件 {pid} main.js 不得内嵌 API Key（匹配 sk-...）")
         rep.add(cat, pid in enabled, f"community-plugins.json 未启用 {pid}")
 
     ok = rep.summary(args.max_errors)

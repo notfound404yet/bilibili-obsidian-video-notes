@@ -1,7 +1,7 @@
 {
   "name": "bilibili-obsidian-video-notes",
-  "version": "1.0.1",
-  "description": "One-step Bilibili course video to Obsidian/iPad learning vault with real frames, handwriting and knowledge maps.",
+  "version": "1.9.1",
+  "description": "One-step Bilibili course video to Obsidian/iPad learning vault with real frames, handwriting, knowledge maps and an optional AI study assistant.",
   "type": "commonjs",
   "license": "MIT AND Apache-2.0",
   "engines": {
@@ -11,7 +11,13 @@
     "setup": "node vendor/bilibili-video/scripts/setup-kimi.mjs",
     "install": "node scripts/install.mjs",
     "check": "node scripts/install.mjs --check",
+    "build:ai": "node assets/study-ai-assistant/build.mjs",
+    "build": "npm run build:ai",
     "test": "node --test"
+  },
+  "devDependencies": {
+    "@zumer/snapdom": "3.11.1",
+    "esbuild": "0.25.5"
   },
   "repository": {
     "type": "git",

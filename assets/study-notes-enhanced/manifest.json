@@ -1,9 +1,9 @@
 {
   "id": "study-notes-enhanced",
   "name": "Study Notes Enhanced",
-  "version": "0.4.2",
+  "version": "0.7.1",
   "minAppVersion": "1.8.7",
-  "description": "本地学习笔记增强：阅读模式截图手写批注（按图存 JSON、可加高书写区；书写区默认闭合、需要时下拉扩白），以及原生全局 Graph 高亮当前已打开的笔记节点。完全离线，不联网。",
+  "description": "本地学习笔记增强：阅读模式截图手写批注（按图存 JSON，可扩展书写区）；Apple Pencil 在画笔/擦除按钮上滑动切换工具，手指轻点画笔/擦除按钮反复切换（单击/双击可在插件设置调整），清空按钮可在插件设置开启，默认笔尖粗细（2–24，默认 8）可在插件设置调整；以及原生全局 Graph 高亮当前已打开的笔记节点。完全离线，不联网。",
   "author": "local",
   "isDesktopOnly": false
 }
