@@ -2,7 +2,9 @@
 
 把 B 站分 P 课程制作成可在 Obsidian / iPad 使用的完整学习笔记库：逐课笔记、原生 1080p 视频、真实画面截图、时间戳跳转、截图手写批注、知识点关系图谱和 Canvas 知识地图，以及可选的联网 AI 学习助手（悬浮球/侧栏聊天）。
 
-当前版本：Skill **1.9.1** ｜ Study Notes Enhanced **0.7.1** ｜ Study AI Assistant **0.7.1** ｜ bilibili-video **0.1.1**
+当前版本：Skill **1.10.0** ｜ Study Notes Enhanced **0.7.1** ｜ Study AI Assistant **0.7.1** ｜ bilibili-video **0.2.0**
+
+Skill 别名：**`bov`** / **`BOV`**（正式别名，等价于 `bilibili-obsidian-video-notes`；写在 `SKILL.md` frontmatter 的 `description` 开头、触发词与 `metadata.aliases` 中，安装后重新加载 Kimi Code 即可识别）。
 
 ## 差异化
 
@@ -10,7 +12,7 @@
 
 ## 功能
 
-- 下载 B 站分 P 视频，优先原生 1080p，不用低清放大冒充高清。
+- 下载 B 站分 P 视频，优先原生 1080p，不用低清放大冒充高清；浏览器已有 B 站 Cookie 优先，浏览器不可用时可改用二维码登录，Cookie 不写入仓库或课程 vault。
 - 结合语音转写和真实画面整理逐课笔记，所有截图带视频时间戳。
 - 输出 Obsidian vault 和 ZIP，视频可离线播放。
 - Video Notes 本地视频时间戳链接，并保留 B 站备用链接。
@@ -94,7 +96,13 @@ C:\Users\<你的用户名>\.agents\skills\bilibili-obsidian-video-notes
 
 直接对 Kimi Code 说：
 
+> 用 bov 生成笔记：把 BVxxxxxxxxx 做成 Obsidian 学习笔记，输出到 /path/to/某课程_视频笔记，课程名写某课程
+
+也可以写 Skill 全名，效果相同：
+
 > 用 bilibili-obsidian-video-notes 把 BVxxxxxxxxx 做成 Obsidian 学习笔记，输出到 /path/to/某课程_视频笔记，课程名写某课程
+
+`bov` / `BOV` 是正式别名，无需安装本机 AGENTS.md：Skill 加载器从 `SKILL.md` frontmatter 的 `description`（开头与触发词）和 `metadata.aliases` 识别「用 bov 生成笔记」「拿 bov 做笔记」等说法。`node scripts/install.mjs` 安装后会自检已安装的 `SKILL.md` 是否包含 `bov` 别名，缺失时报错；`npm run check` 也会检查仓库内的 `SKILL.md`。
 
 参数：
 

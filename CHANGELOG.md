@@ -130,3 +130,10 @@
 - 当前打开且无笔迹、无活动指针的面板会在默认值变化时立即更新宽度与滑杆；撤销至零笔、清空或擦掉最后一笔后也恢复默认。不会为了同步设置强制改写旧空批注文件。
 - 新增空批注/缓存、书写中、撤销/清空/擦掉最后一笔等测试，手写共 1604 项断言通过。AI 仍为 0.7.1；Skill 升至 1.9.1。
 - 主项目 Release 提供一体化 `bilibili-obsidian-video-notes.zip`，同时包含视频理解引擎、Skill、手写插件与 AI 悬浮球；用户不再需要单独下载 AI 插件。
+
+## 1.10.0
+
+- `bilibili-video` 升至 0.2.0 并同步进 `vendor/bilibili-video`：默认主动尝试浏览器已有 B 站 Cookie（Windows 优先 Edge，可配置/禁用），支持原生 1080p 下载与真实规格记录；浏览器不可用时可回退既有二维码 Cookie 或启动二维码登录。Cookie、SESSDATA 等不进入日志、仓库或公开 descriptor。
+- 新增 `login` / `browser-or-qr` 备用流程，兼容 `qr --wait` 与 `formats --browser`；主项目保留高清访问授权和凭据目录边界。
+- Skill 正式别名 `bov` / `BOV` 写入 frontmatter description、触发词与 `metadata.aliases`，README、调度提示和安装自检同步；陌生环境首次安装后可直接说“用 bov 生成笔记”，无需依赖某台机器上的 AGENTS。
+- 完整 ZIP 同时包含更新后的引擎、课程 Skill、手写插件和 AI 悬浮球；上游发布见 `bilibili-video v0.2.0`。

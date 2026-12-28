@@ -3099,7 +3099,7 @@ function methodBody(src, signature) {
 }
 
 test('0.7.1: panel no longer creates or renders a warning bar, error box stays intact', () => {
-  const src = readProjectFile('src', 'panel.mjs');
+  const src = readProjectFile('src', 'panel.mjs').replace(/\r\n/g, '\n');
   assert.equal(/saia-warning|warningEl|warningTextEl|plugin\.warning|setWarning/.test(src), false);
   assert.match(src, /createEl\(doc, 'div', 'saia-error', \{ role: 'alert' \}\)/);
   assert.match(src, /this\.errorTextEl = createEl\(doc, 'span', 'saia-error-text'\)/);

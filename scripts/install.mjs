@@ -1,6 +1,6 @@
-import { cpSync, existsSync, readFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { homedir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 
@@ -50,7 +50,82 @@ function verifyBundledPlugin(baseDir, { name, version }) {
   return { name, version: manifest.version, minAppVersion: manifest.minAppVersion };
 }
 
-try {
+export function checkSkillAliasText(text) {
+  const reasons = [];
+  const normalized = String(text).replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+  const fmMatch = normalized.match(/^---\n([\s\S]*?)\n---\n/);
+  if (!fmMatch) return { ok: false, aliases: [], reasons: ['缺少 YAML frontmatter'] };
+  const fm = fmMatch[1];
+
+  const descMatch = fm.match(/^description:[ \t]*\|[ \t]*\n((?:[ \t]+.*\n?)*)/m);
+  if (!descMatch) {
+    reasons.push('frontmatter 缺少 description 块');
+  } else {
+    const descLines = descMatch[1].split('\n').map(line => line.trim()).filter(Boolean);
+    const desc = descLines.join('\n');
+    if (!descLines.length || !/bov/i.test(descLines[0])) reasons.push('description 开头未含 bov 别名');
+    const triggerIdx = desc.indexOf('触发词');
+    if (triggerIdx < 0) {
+      reasons.push('description 缺少触发词');
+    } else {
+      const trigger = desc.slice(triggerIdx);
+      for (const token of ['bov', '用 bov 生成笔记', '拿 bov 做笔记']) {
+        if (!trigger.includes(token)) reasons.push(`description 触发词未含「${token}」`);
+      }
+    }
+  }
+
+  const aliases = [];
+  const aliasMatch = fm.match(/^[ \t]+aliases:[ \t]*\[(.*?)\][ \t]*$/m);
+  if (!aliasMatch) {
+    reasons.push('metadata.aliases 缺失');
+  } else {
+    for (const raw of aliasMatch[1].split(',')) {
+      const item = raw.trim().replace(/^['"]|['"]$/g, '');
+      if (item) aliases.push(item);
+    }
+    for (const expected of ['bov', 'BOV']) {
+      if (!aliases.includes(expected)) reasons.push(`metadata.aliases 未含 ${expected}`);
+    }
+  }
+
+  const body = normalized.slice(fmMatch[0].length);
+  const usageMatch = body.match(/^## 什么时候用\n([\s\S]*?)(?=\n## |\n### |(?![\s\S]))/m);
+  if (!usageMatch) {
+    reasons.push('正文缺少「什么时候用」章节');
+  } else {
+    const usage = usageMatch[1];
+    for (const token of ['bov', 'BOV', '用 bov 生成笔记', '拿 bov 做笔记']) {
+      if (!usage.includes(token)) reasons.push(`「什么时候用」未含「${token}」`);
+    }
+  }
+
+  return { ok: reasons.length === 0, aliases, reasons };
+}
+
+export function verifySkillAlias(baseDir) {
+  const file = join(baseDir, 'SKILL.md');
+  if (!existsSync(file)) throw new Error(`Skill 未正确安装：${file}`);
+  const result = checkSkillAliasText(readFileSync(file, 'utf8'));
+  if (!result.ok) throw new Error(`Skill 别名自检失败（${file}）：${result.reasons.join('；')}`);
+  return { file, aliases: result.aliases };
+}
+
+function isMainModule() {
+  const entry = process.argv[1];
+  if (!entry) return false;
+  try {
+    const entryReal = realpathSync(resolve(entry));
+    const selfReal = realpathSync(fileURLToPath(import.meta.url));
+    return process.platform === 'win32'
+      ? entryReal.toLowerCase() === selfReal.toLowerCase()
+      : entryReal === selfReal;
+  } catch {
+    return pathToFileURL(resolve(entry)).href === import.meta.url;
+  }
+}
+
+if (isMainModule()) try {
   if (!checkOnly) {
     copySkillFiles();
     runNode(join(engineDir, 'scripts', 'install-kimi.mjs'), '注册 bilibili-video 子代理');
@@ -58,7 +133,9 @@ try {
   const agent = join(process.env.KIMI_CODE_HOME || join(homedir(), '.kimi-code'), 'agents', 'bilibili-video.md');
   if (!existsSync(join(skillDir, 'SKILL.md'))) throw new Error(`Skill 未正确安装：${join(skillDir, 'SKILL.md')}`);
   if (!existsSync(agent)) throw new Error(`子代理未正确注册：${agent}`);
-  const plugins = bundledPlugins.map(plugin => verifyBundledPlugin(checkOnly ? root : skillDir, plugin));
+  const skillBase = checkOnly ? root : skillDir;
+  const alias = verifySkillAlias(skillBase);
+  const plugins = bundledPlugins.map(plugin => verifyBundledPlugin(skillBase, plugin));
   const aiPlugin = plugins.find(plugin => plugin.name === 'study-ai-assistant');
   runNode(join(engineDir, 'kimi', 'video-index.mjs'), '检查视频运行环境');
   console.log(JSON.stringify({
@@ -66,8 +143,9 @@ try {
     skill: skillName,
     skillDir,
     agent,
+    aliases: alias.aliases,
     aiPlugin: { name: aiPlugin.name, version: aiPlugin.version, minAppVersion: aiPlugin.minAppVersion },
-    next: '用 bilibili-obsidian-video-notes 把 BVxxxxxxxxx 做成 Obsidian 学习笔记',
+    next: '用 bov 生成笔记：把 BVxxxxxxxxx 做成 Obsidian 学习笔记',
   }, null, 2));
 } catch (error) {
   console.error(`安装失败：${error.message}`);

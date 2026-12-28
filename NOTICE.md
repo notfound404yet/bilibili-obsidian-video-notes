@@ -35,7 +35,7 @@
 ## bilibili-video 集成依赖
 
 - 项目：https://github.com/notfound404yet/bilibili-video
-- 集成版本：0.1.1（对应上游修订 30d212a 及后续安装修复）
+- 集成版本：0.2.0（对应上游修订 8bb9afe；包含浏览器 Cookie 优先、二维码备用登录与 1080p 访问）
 - 用途：B 站视频、字幕、真实视频帧和评论的索引与理解。
 - 许可证：Apache-2.0
 - 集成方式：源码直接包含于 `vendor/bilibili-video`，不需要 Git Submodule。

@@ -1,11 +1,12 @@
 ---
 name: bilibili-obsidian-video-notes
 description: |
-  把 B 站（bilibili）课程视频做成可直接在 Obsidian / iPad 阅读的完整学习笔记 vault：原生 1080p 本地视频、逐 P 笔记、每课首节 00:00 课程视频入口（真实视频标题）、真实画面截图（时间戳对应视频秒数）、Video Notes 本地视频时间戳链接 + B 站备用链接、阅读模式截图手写批注（编辑模式只用 Video Notes 的 Timestamp / Screenshot 按钮插入，仅阅读模式挂载手写、编辑区不挂载不重复工具栏；Apple Pencil 书写、手指滚动、默认闭合、需要时下拉扩白、旧高度与旧笔迹 JSON 兼容、笔尖粗细滑杆 2–24 默认 8、压感/速度顺滑笔锋与首尾收锋、合并事件采样、按图存 JSON 备份；主动扫描 + 点击兜底捕获 + 命令「重新扫描截图手写」；Apple Pencil 仅从画笔/擦除按钮起笔任意方向滑动切工具，有效横滑（横向 24px 且 ≥ 纵向 1.4 倍）都在当前画笔/擦除间反复切换、300ms 冷却，移出按钮仍跟踪、不产生笔迹，手指滑动不触发；0.6.0 起手指轻点画笔/擦除按钮反复切换工具（仅手指触摸，默认开启、默认单击立即切换，可在插件设置关闭以恢复「点哪个用哪个」，或改为双击：第一次等待约 0.3 秒窗口、窗口内再点只切换一次、超时按原按钮选择不切换当前工具），清空按钮默认隐藏（可在插件设置开启），手写设置入口为 Obsidian 设置 → 第三方插件 → Study Notes Enhanced 或命令面板「打开手写设置」（原生设置页，工具栏无齿轮、不依赖 AI））、章节总结「核心结论」下嵌入本章课件思维导图高清截图、逐小节知识点（章末「本章思维导图」归章节总结，不算知识点）与带类型关系图谱、Canvas 知识地图（总 Canvas 只放真实知识点中的关键节点；分章 Canvas 含入口、知识点与章末章节总结；节点为原生文本卡：加粗短标题 + 紫色 Wiki 链接 + 核心结论，点链接打开原笔记，不用 file 节点与跳转按钮脚本）、原生全局 Graph 打开课程笔记/课程视频 Pxx 时联动高亮本课全部知识点（多篇同时打开取并集）、总览/附录/说明文档、全量校验与 zip 打包、随 vault 内置并启用可选联网 AI 助手 study-ai-assistant 0.7.1（悬浮球/侧栏聊天，设置弹框快速设置服务商 OpenAI / Kimi / DeepSeek → 模型 → API Key，Base URL/模型 ID/允许不安全 HTTP 在独立「高级设置」弹框，模型标注支持截图/仅文字，DeepSeek Flash 支持截图、V4 Pro 仅文字且带截图发送前阻止，截图改为 SnapDOM 单一路径（@zumer/snapdom 3.11.1，捕获目标 .app-container → .workspace → body、clip 为目标 rect 加滚动换算后与视口可见交集（无交集回退视口）、fast: true，排除助手 UI、无双重渲染与兼容回退，有可见内容时检测单色/透明白图、首次空白等两帧后在同一结果上重试一次 toCanvas、两次空白报错且不作为附件，失败只返回脱敏错误，0.7.1 起不再显示 SnapDOM 渲染 warnings（含未知 warning code）的任何提示，只编码最终画布、不切换笔记模式；「截图清晰度」可选快速（默认，保持 2560/4500000 上限）或原分辨率（使用设备真实像素倍率、不套上限也不人为放大、可能更占内存，导入图片同样保留原图不缩小）；框选前不再隐藏助手界面、不再等待绘制帧，背景先 `decode()` 成功再显示遮罩并复用同一张已解码图片，预载失败只显示错误、不显示遮罩；另有「导入图片」按钮可从系统相册或文件选择 PNG/JPEG/WebP 单张 ≤32MiB 图片，解码后超限等比缩小，作为待发送附件、不自动上传、不写 vault），全屏/框选页面渲染截图仅点发送后上传，API Key 存 secretStorage/系统 Keychain 不写 vault，Markdown 与公式渲染，错误框高对比可选中并自动换行、发送失败弹 8 秒 Notice 脱敏诊断、HTTP 402 余额不足提示、输入区置于消息列表上方、按 Enter 发送（桌面端/iPad 屏幕键盘/外接键盘，Shift/Alt+Enter 换行，IME 组合输入期间不发送）、左右面板可从内侧边缘朝外滑动收起（全程跟手无位移上限，最近约 120ms 速度中位数，0.45px/ms 快速朝外轻扫或滑够距离即收起，剩余距离动画结束再隐藏），与离线 study-notes-enhanced 隔离，需 Obsidian ≥1.11.4，发送失败根因尚未确认（本次只让错误可见），Apple Pencil 笔杆双击未实现（官方需 UIPencilInteraction，Excalidraw 网页无对应事件，Obsidian 无桥接），iPad 交互、.app-container 捕获与可见交集裁剪、导入图片（相册/文件选择与大图缩小）、截图清晰度（原分辨率内存/耗时）、框选前无黑屏与失败不显示遮罩、截图保真与耗时及真实 API 待实测）。触发词：B站学习笔记、bilibili agent记笔记、VideoNotes模式、导出Obsidian、知识点关系图谱。用户给 BV 号或视频 URL、输出目录（可选课程名），默认按本流程全自动生成；缺高清源需登录时先向用户要授权，不静默降成低清、不把低清拉伸冒充 1080p。
+  bov（正式别名 bov / BOV，与 bilibili-obsidian-video-notes 等价；用户说「用 bov 生成笔记」「拿 bov 做笔记」即调用本 Skill）。把 B 站（bilibili）课程视频做成可直接在 Obsidian / iPad 阅读的完整学习笔记 vault：原生 1080p 本地视频、逐 P 笔记、每课首节 00:00 课程视频入口（真实视频标题）、真实画面截图（时间戳对应视频秒数）、Video Notes 本地视频时间戳链接 + B 站备用链接、阅读模式截图手写批注（编辑模式只用 Video Notes 的 Timestamp / Screenshot 按钮插入，仅阅读模式挂载手写、编辑区不挂载不重复工具栏；Apple Pencil 书写、手指滚动、默认闭合、需要时下拉扩白、旧高度与旧笔迹 JSON 兼容、笔尖粗细滑杆 2–24 默认 8、压感/速度顺滑笔锋与首尾收锋、合并事件采样、按图存 JSON 备份；主动扫描 + 点击兜底捕获 + 命令「重新扫描截图手写」；Apple Pencil 仅从画笔/擦除按钮起笔任意方向滑动切工具，有效横滑（横向 24px 且 ≥ 纵向 1.4 倍）都在当前画笔/擦除间反复切换、300ms 冷却，移出按钮仍跟踪、不产生笔迹，手指滑动不触发；0.6.0 起手指轻点画笔/擦除按钮反复切换工具（仅手指触摸，默认开启、默认单击立即切换，可在插件设置关闭以恢复「点哪个用哪个」，或改为双击：第一次等待约 0.3 秒窗口、窗口内再点只切换一次、超时按原按钮选择不切换当前工具），清空按钮默认隐藏（可在插件设置开启），手写设置入口为 Obsidian 设置 → 第三方插件 → Study Notes Enhanced 或命令面板「打开手写设置」（原生设置页，工具栏无齿轮、不依赖 AI））、章节总结「核心结论」下嵌入本章课件思维导图高清截图、逐小节知识点（章末「本章思维导图」归章节总结，不算知识点）与带类型关系图谱、Canvas 知识地图（总 Canvas 只放真实知识点中的关键节点；分章 Canvas 含入口、知识点与章末章节总结；节点为原生文本卡：加粗短标题 + 紫色 Wiki 链接 + 核心结论，点链接打开原笔记，不用 file 节点与跳转按钮脚本）、原生全局 Graph 打开课程笔记/课程视频 Pxx 时联动高亮本课全部知识点（多篇同时打开取并集）、总览/附录/说明文档、全量校验与 zip 打包、随 vault 内置并启用可选联网 AI 助手 study-ai-assistant 0.7.1（悬浮球/侧栏聊天，设置弹框快速设置服务商 OpenAI / Kimi / DeepSeek → 模型 → API Key，Base URL/模型 ID/允许不安全 HTTP 在独立「高级设置」弹框，模型标注支持截图/仅文字，DeepSeek Flash 支持截图、V4 Pro 仅文字且带截图发送前阻止，截图改为 SnapDOM 单一路径（@zumer/snapdom 3.11.1，捕获目标 .app-container → .workspace → body、clip 为目标 rect 加滚动换算后与视口可见交集（无交集回退视口）、fast: true，排除助手 UI、无双重渲染与兼容回退，有可见内容时检测单色/透明白图、首次空白等两帧后在同一结果上重试一次 toCanvas、两次空白报错且不作为附件，失败只返回脱敏错误，0.7.1 起不再显示 SnapDOM 渲染 warnings（含未知 warning code）的任何提示，只编码最终画布、不切换笔记模式；「截图清晰度」可选快速（默认，保持 2560/4500000 上限）或原分辨率（使用设备真实像素倍率、不套上限也不人为放大、可能更占内存，导入图片同样保留原图不缩小）；框选前不再隐藏助手界面、不再等待绘制帧，背景先 `decode()` 成功再显示遮罩并复用同一张已解码图片，预载失败只显示错误、不显示遮罩；另有「导入图片」按钮可从系统相册或文件选择 PNG/JPEG/WebP 单张 ≤32MiB 图片，解码后超限等比缩小，作为待发送附件、不自动上传、不写 vault），全屏/框选页面渲染截图仅点发送后上传，API Key 存 secretStorage/系统 Keychain 不写 vault，Markdown 与公式渲染，错误框高对比可选中并自动换行、发送失败弹 8 秒 Notice 脱敏诊断、HTTP 402 余额不足提示、输入区置于消息列表上方、按 Enter 发送（桌面端/iPad 屏幕键盘/外接键盘，Shift/Alt+Enter 换行，IME 组合输入期间不发送）、左右面板可从内侧边缘朝外滑动收起（全程跟手无位移上限，最近约 120ms 速度中位数，0.45px/ms 快速朝外轻扫或滑够距离即收起，剩余距离动画结束再隐藏），与离线 study-notes-enhanced 隔离，需 Obsidian ≥1.11.4，发送失败根因尚未确认（本次只让错误可见），Apple Pencil 笔杆双击未实现（官方需 UIPencilInteraction，Excalidraw 网页无对应事件，Obsidian 无桥接），iPad 交互、.app-container 捕获与可见交集裁剪、导入图片（相册/文件选择与大图缩小）、截图清晰度（原分辨率内存/耗时）、框选前无黑屏与失败不显示遮罩、截图保真与耗时及真实 API 待实测）。触发词：B站学习笔记、bilibili agent记笔记、VideoNotes模式、导出Obsidian、知识点关系图谱、bov、BOV、用 bov 生成笔记、拿 bov 做笔记。用户给 BV 号或视频 URL、输出目录（可选课程名），默认按本流程全自动生成；缺高清源需登录时先向用户要授权，不静默降成低清、不把低清拉伸冒充 1080p。
 metadata:
-  version: "1.9.1"
+  version: "1.10.0"
   category: study/notes
   language: zh-CN
+  aliases: ['bov', 'BOV']
 ---
 
 # B 站课程 → Obsidian 学习笔记
@@ -16,8 +17,9 @@ metadata:
 
 ## 什么时候用
 
-- 用户说：**B站学习笔记、bilibili agent记笔记、VideoNotes模式、导出Obsidian、知识点关系图谱**；或“把 BVxxxx 做成 Obsidian 笔记”“给这个 B 站课程记笔记/整理成笔记库”。
-- 典型输入：“用 bilibili-obsidian-video-notes 把 BV1sdEc6bE6j 做成 Obsidian 学习笔记（输出目录 /path/to/课程_视频笔记，课程名 过程控制）”。
+- 用户说：**B站学习笔记、bilibili agent记笔记、VideoNotes模式、导出Obsidian、知识点关系图谱、bov、BOV、用 bov 生成笔记、拿 bov 做笔记**；或“把 BVxxxx 做成 Obsidian 笔记”“给这个 B 站课程记笔记/整理成笔记库”。
+- 别名等价：`bov` / `BOV` 是本 Skill 的正式别名（即 `bilibili-obsidian-video-notes`）。用户说“用 bov 生成笔记”“拿 bov 做笔记”“用 bov 把 BVxxxx 做成 Obsidian 笔记”等价于调用本 Skill，按本流程全自动执行，不需要用户再说明 Skill 全名。
+- 典型输入：“用 bov 生成笔记：把 BV1sdEc6bE6j 做成 Obsidian 学习笔记（输出目录 /path/to/课程_视频笔记，课程名 过程控制）”，或“用 bilibili-obsidian-video-notes 把 BV1sdEc6bE6j 做成 Obsidian 学习笔记（输出目录 /path/to/课程_视频笔记，课程名 过程控制）”。
 - 只写一篇总结、只要字幕文本、不想下载视频或不需要 Obsidian vault 时，不走本流程。
 
 ## 参数
@@ -215,7 +217,7 @@ node "$HOME/.agents/skills/bilibili-obsidian-video-notes/scripts/install.mjs"
 node "$HOME/.agents/skills/bilibili-obsidian-video-notes/vendor/bilibili-video/kimi/video-index.mjs" doctor
 ```
 
-安装器会复制 Skill 并注册 `bilibili-video` 子代理。`bilibili-video` 及上游 Sense Now 使用 Apache-2.0，主 Skill 使用 MIT。
+安装器会复制 Skill 并注册 `bilibili-video` 子代理，并在复制后自检 Skill 文件：`SKILL.md` frontmatter 的 `description` 开头与触发词必须含 `bov`，`metadata.aliases` 必须含 `bov` 与 `BOV`，否则安装失败；输出 JSON 含 `aliases: ['bov','BOV']`，`next` 示例为「用 bov 生成笔记：把 BVxxxxxxxxx 做成 Obsidian 学习笔记」。`bilibili-video` 及上游 Sense Now 使用 Apache-2.0，主 Skill 使用 MIT。
 
 1.1.0 起仓库内置联网 AI 插件 study-ai-assistant（1.2.0 起为 0.2.0，1.3.0 起为 0.3.0，1.4.0 起为 0.4.0，1.5.0 起为 0.5.0，1.5.1 起为 0.5.1，1.6.0 起为 0.6.0，1.7.0 起为 0.7.0，1.7.1 起为 0.7.1）与离线 study-notes-enhanced 0.6.0；安装器复制 assets 到 Skill 目录并校验两个插件资产，输出 JSON 含 aiPlugin（name/version/minAppVersion）。安装器不改已有 vault：已有 vault 需手动把 assets/study-ai-assistant/ 下 manifest.json、main.js、styles.css 复制到 <vault>/.obsidian/plugins/study-ai-assistant/，并把 "study-ai-assistant" 加入 .obsidian/community-plugins.json。开发者修改 AI 插件源码后用 npm install --ignore-scripts（固定 esbuild 0.25.5、@zumer/snapdom 3.11.1；1.5.0 起移除 html2canvas 1.4.1）与 npm run build:ai 重建 main.js（banner 版本读取 manifest.json）；使用 Skill 生成 vault 不需要 Node 构建。
 

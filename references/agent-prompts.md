@@ -2,6 +2,7 @@
 
 ## 调度约定（调用方主模型必须遵守）
 
+- 本 Skill 的正式别名为 `bov` / `BOV`（等价于 `bilibili-obsidian-video-notes`）：用户说「用 bov 生成笔记」「拿 bov 做笔记」即调用本 Skill，按本流程和本文件的提示词模板执行；别名不改变 Skill 全名、子代理分工与变量约定。
 - 本项目/全局 AGENTS 要求节省额度：数据提取、解析、抽帧、写笔记、画 Canvas 等重活交给子代理，并**显式传 `model="deepseek/deepseek-flash"`**；主模型只做任务分解、最终抽查与向用户汇报。未经用户明确同意不得改用 `kimi-code/k3-256k`。
 - 子代理链最多 3 层（deepseek → deepseek-2 → deepseek-3）；要在子代理里再派子代理，同样显式传 `model="deepseek/deepseek-flash"`，最底层不再派生。
 - 禁止 `WaitFor → 检查 → WaitFor` 轮询；派生后台任务后等自动完成通知，或前台一次性跑完。
@@ -247,3 +248,9 @@ vault 目录：{{VAULT}}（只允许向 videos/ 和 {{SCREENSHOTS_DIR}}/ 写入�
 0.7.0 补充：手写说明需包含设置页“默认笔尖粗细”（2–24，默认 8）和 `defaultPenWidth` 持久化。已有批注的 `penWidth` 优先，新图/无记录图片使用默认值，当前组件不被设置变化打断。入口仍是 Obsidian 第三方插件设置或“打开手写设置”，不需要工具栏齿轮，也不依赖 AI。iPad 滑杆手感与重启读取待实测。
 
 0.7.1 补充：说明默认粗细时写清“无笔迹一律使用默认，有笔迹才保留原值”，覆盖旧笔记、空批注和空缓存；当前空板即时更新，撤销/清空/擦掉最后一笔恢复默认。不要写成只对新笔记生效。真机待验收。
+
+## 1.10.0 登录与别名补充
+
+- 用户说“用 bov 生成笔记”或“拿 bov 做笔记”时，始终等价于调用 `bilibili-obsidian-video-notes`；该别名已写入 Skill frontmatter，不依赖本机 AGENTS。
+- 高清或受限 B 站内容使用浏览器 Cookie 前，先向用户说明并取得授权。默认浏览器 Cookie 优先；浏览器数据库锁定、ABE 不支持或无有效登录时，使用 `python scripts/bilibili_access.py login {{BV}} --wait`，或兼容命令 `qr --wait`。成功后使用 `~/.kimi-code/credentials/bilibili-cookies.txt` 重试，凭据不得写入仓库、日志或课程 vault。
+- 下载目标为原生 1080p 或更高，不把低清冒充高清；源不足 1080p 时如实报告 `below1080p` 和实际 `maxAvailableHeight`。

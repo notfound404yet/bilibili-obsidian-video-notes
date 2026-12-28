@@ -559,3 +559,8 @@ SNE 0.7.0 的原生设置页和 fallback 均新增“默认笔尖粗细”滑杆
 ## 4.10 空白手写板默认粗细（0.7.1）
 
 SNE 0.7.1 的优先级为：`strokes.length > 0` 时保留该图 `ann.penWidth`；无笔迹时使用 `defaultPenWidth`，不论以前是否打开或已有空批注/缓存。当前空板且无活动笔画/指针时立即更新滑杆；有笔迹或书写中不变。撤销到零笔、清空和擦掉最后一笔后恢复默认。同步设置本身不强制写旧文件。手写测试共 1604 项断言，verify 的 SNE 文档版本为 0.7.1。
+
+## 10.1 登录与 Skill 别名（1.10.0）
+
+- `bov` / `BOV` 是 `bilibili-obsidian-video-notes` 的正式 Skill 别名，写入 frontmatter description、触发词和 `metadata.aliases`；陌生环境安装后即可使用“用 bov 生成笔记”。插件内部 ID 不变。
+- 引擎为 `bilibili-video` 0.2.0。高清访问按用户授权使用浏览器已有 Cookie，失败时用 `scripts/bilibili_access.py login {{BV}} --wait` 或 `qr --wait` 备用登录，再使用私有凭据文件重试。Cookie 不进 vault/仓库/日志；源不足 1080p 时如实记录实际高度。
